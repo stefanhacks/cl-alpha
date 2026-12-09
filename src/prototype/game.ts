@@ -33,6 +33,8 @@ const BEST_KEY = "cl-alpha-best";
 
 type Run = {
   timeMs: number;
+  // Run time when the current stretch of normal play began: the start, or the last boss kill.
+  phaseStartMs: number;
   lives: number;
   kills: number;
   bosses: number;
@@ -50,7 +52,16 @@ const formatTime = (ms: number) => {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 };
 
-const newRun = (): Run => ({ timeMs: 0, lives: MAX_LIVES, kills: 0, bosses: 0, bossHits: 0, shots: 0, blocks: 0 });
+const newRun = (): Run => ({
+  timeMs: 0,
+  phaseStartMs: 0,
+  lives: MAX_LIVES,
+  kills: 0,
+  bosses: 0,
+  bossHits: 0,
+  shots: 0,
+  blocks: 0,
+});
 
 // Best run is kept per browser; storage can be unavailable, so every access is guarded.
 const loadBest = (): Best => {
@@ -96,10 +107,12 @@ export const createGame = (app: Application, getBossStatus: () => BossStatus) =>
   banner.visible = false;
   app.stage.addChild(hud, banner);
 
-  const level = () => 1 + Math.floor(run.timeMs / 1000 / LEVEL_SECONDS);
+  // Levels and the difficulty ramp count from the last boss kill, so the field doesn't come back at max strength.
+  const phaseMs = () => run.timeMs - run.phaseStartMs;
+  const level = () => 1 + Math.floor(phaseMs() / 1000 / LEVEL_SECONDS);
 
   const difficulty = (): Difficulty => {
-    const ramp = Math.min(run.timeMs / 1000 / RAMP_SECONDS, 1);
+    const ramp = Math.min(phaseMs() / 1000 / RAMP_SECONDS, 1);
 
     return {
       maxEnemies: Math.min(START_ENEMIES + level() - 1, MAX_ENEMIES),
@@ -162,6 +175,7 @@ export const createGame = (app: Application, getBossStatus: () => BossStatus) =>
   // A boss kill restores one life, up to the starting number.
   const recordBossKill = () => {
     run.bosses += 1;
+    run.phaseStartMs = run.timeMs;
 
     if (run.lives < MAX_LIVES) {
       run.lives += 1;

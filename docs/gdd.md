@@ -137,9 +137,9 @@ Implemented in `src/prototype/game.ts`.
 
 - **Lives:** a run starts with 3. Each projectile that reaches the pivot costs one ("Hit! 2 lives left" banner). Each boss kill restores one, never above 3. There is no invulnerability after a hit, so two shots landing close together cost two lives.
 - **Failure state:** losing the last life ends the run. Everything resets (enemies, projectiles, boss, shield, timer, stats, lives) and a new run starts right away, with a short "Run over" banner showing the run's time and kills.
-- **Levels:** a new level every 10 s. Each level adds one enemy slot: 2 enemies at level 1, up to 8 at level 7 (1:00).
+- **Levels:** a new level every 10 s of normal play. Each level adds one enemy slot: 2 enemies at level 1, up to 8 at level 7 (1:00). Levels restart at 1 after each boss kill.
 - **Bosses:** every 30 s of normal play (see 5.5). Each boss in a run has more health and more minions.
-- **Difficulty curve:** every timing and speed in 5.4 moves linearly from its start to its max value over the first 75 s (1:15), then holds. The shortening idle time means enemies, including newly spawned ones, fire sooner as the run goes on.
+- **Difficulty curve:** every timing and speed in 5.4 moves linearly from its start to its max value over the first 75 s (1:15) of normal play, then holds. The ramp restarts from its start values after each boss kill, so the field comes back gentle while the boss itself keeps scaling (more HP and minions). The shortening idle time means enemies, including newly spawned ones, fire sooner as the run goes on.
 - **Score:** survival time and kills (bosses are counted separately). Time and kills are tracked per run, and the best of each is kept (see section 10).
 - **Unlocks, scoring beyond that, win condition:** TBD.
 
