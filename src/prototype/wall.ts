@@ -6,6 +6,7 @@ const WALL_MAX_REACH_RATIO = 0.5;
 const WALL_THICKNESS = 12;
 const WALL_GAP = 0.9;
 const WALL_COLOR = 0x6fa8dc;
+const WALL_MAX_HITS = 3;
 const MIN_PULL = 1;
 
 type Point = { x: number; y: number };
@@ -25,11 +26,17 @@ export const createWall = (app: Application) => {
   const offsets = Array.from({ length: WALL_SEGMENTS }, (_, i) => (i - (WALL_SEGMENTS - 1) / 2) * segmentRad);
   let lastAngle = 0;
   let segments: ShieldSegment[] = [];
+  let hits = 0;
+  let broken = false;
 
   app.stage.addChild(wall);
   wall.visible = false;
 
   const draw = (touch: Point, pivot: Point, radius: number) => {
+    if (broken) {
+      return;
+    }
+
     const pullX = touch.x - pivot.x;
     const pullY = touch.y - pivot.y;
     const pullLength = Math.hypot(pullX, pullY);
@@ -41,7 +48,7 @@ export const createWall = (app: Application) => {
 
     // Grows from the pivot as the pull grows, up to halfway between the pivot and the rim.
     const reach = (Math.min(pullLength, radius) / radius) * radius * WALL_MAX_REACH_RATIO;
-    const half = (reach * Math.sin(segmentRad / 2) * WALL_GAP);
+    const half = reach * Math.sin(segmentRad / 2) * WALL_GAP;
     const halfThickness = WALL_THICKNESS / 2;
 
     wall.clear();
@@ -72,6 +79,7 @@ export const createWall = (app: Application) => {
         .fill(WALL_COLOR);
     }
 
+    wall.alpha = 1 - hits / WALL_MAX_HITS;
     wall.visible = true;
   };
 
@@ -81,7 +89,30 @@ export const createWall = (app: Application) => {
     segments = [];
   };
 
+  // A projectile was blocked. After enough hits the shield is down until the next arrow is fired.
+  const registerHit = () => {
+    if (broken) {
+      return;
+    }
+
+    hits += 1;
+
+    if (hits >= WALL_MAX_HITS) {
+      broken = true;
+      hide();
+    } else {
+      wall.alpha = 1 - hits / WALL_MAX_HITS;
+    }
+  };
+
+  // Called when an arrow is fired: the shield is restored for the next drag.
+  const reset = () => {
+    hits = 0;
+    broken = false;
+    wall.alpha = 1;
+  };
+
   const getSegments = () => segments;
 
-  return { draw, hide, getSegments };
+  return { draw, hide, getSegments, registerHit, reset };
 };

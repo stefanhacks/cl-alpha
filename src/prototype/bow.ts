@@ -15,7 +15,12 @@ const MIN_PULL = 1;
 type Point = { x: number; y: number };
 type DragState = { pullLength: number; touch: Point; pivot: Point; radius: number; angle: number };
 
-export const createBow = (app: Application, onArrowFrame?: (x: number, y: number) => void) => {
+type BowHooks = {
+  onArrowFrame?: (x: number, y: number) => void;
+  onFire?: () => void;
+};
+
+export const createBow = (app: Application, hooks: BowHooks = {}) => {
   const bow = new Graphics();
   const shooter = createArrowShot(app);
   const halfSpan = (BOW_SPAN_DEG * Math.PI) / 360;
@@ -70,7 +75,17 @@ export const createBow = (app: Application, onArrowFrame?: (x: number, y: number
       const { touch, pivot, radius, angle } = lastDrag;
       const to = { x: pivot.x + radius * Math.cos(angle), y: pivot.y + radius * Math.sin(angle) };
 
-      shooter.fire(touch, to, onArrowFrame);
+      // Arrow hits only count once the arrow has passed the pivot, so a target under the cursor is safe.
+      const dirX = to.x - touch.x;
+      const dirY = to.y - touch.y;
+      const afterPivot = (x: number, y: number) => {
+        if ((x - pivot.x) * dirX + (y - pivot.y) * dirY >= 0) {
+          hooks.onArrowFrame?.(x, y);
+        }
+      };
+
+      shooter.fire(touch, to, afterPivot);
+      hooks.onFire?.();
     }
 
     lastDrag = null;

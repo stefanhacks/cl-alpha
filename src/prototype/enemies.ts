@@ -25,7 +25,7 @@ type Projectile = { x: number; y: number; graphic: Graphics };
 
 const random = (min: number, max: number) => min + Math.random() * (max - min);
 
-export const createEnemies = (app: Application, getShield: () => ShieldSegment[]) => {
+export const createEnemies = (app: Application, getShield: () => ShieldSegment[], onShieldHit: () => void) => {
   const enemies: Enemy[] = [];
   const projectiles: Projectile[] = [];
   const respawns: number[] = [];
@@ -126,7 +126,9 @@ export const createEnemies = (app: Application, getShield: () => ShieldSegment[]
       const hitPivot = Math.hypot(g.x - p.x, g.y - p.y) <= pivotRadius + projectileRadius;
 
       if (blocked || hitPivot) {
-        if (hitPivot && !blocked) {
+        if (blocked) {
+          onShieldHit();
+        } else {
           flashTimer = FLASH_MS;
         }
 

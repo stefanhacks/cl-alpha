@@ -23,7 +23,15 @@ await app.init({
 document.body.appendChild(app.canvas);
 
 const wall = SHOW_WALL_PROTOTYPE ? createWall(app) : null;
-const bow = SHOW_BOW_PROTOTYPE ? createBow(app, (x, y) => enemies.hitAt(x, y)) : null;
+const bowHooks = {
+  onArrowFrame: (x: number, y: number) => {
+    enemies.hitAt(x, y);
+  },
+  onFire: () => {
+    wall?.reset();
+  },
+};
+const bow = SHOW_BOW_PROTOTYPE ? createBow(app, bowHooks) : null;
 
 createSlingshotController(app, {
   onDrag: (touch, pivot, radius) => {
@@ -36,4 +44,10 @@ createSlingshotController(app, {
   },
 });
 
-const enemies = createEnemies(app, () => wall?.getSegments() ?? []);
+const enemies = createEnemies(
+  app,
+  () => wall?.getSegments() ?? [],
+  () => {
+    wall?.registerHit();
+  },
+);
