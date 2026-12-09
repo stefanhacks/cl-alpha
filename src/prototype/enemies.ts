@@ -49,8 +49,12 @@ export const createEnemies = (app: Application, getShield: () => ShieldSegment[]
   });
 
   const createEnemy = (angle: number): Enemy => {
-    const graphic = new Graphics().circle(0, 0, geometry().shortSide * ENEMY_RADIUS_RATIO).fill(ENEMY_COLOR);
+    const g = geometry();
+    const graphic = new Graphics().circle(0, 0, g.shortSide * ENEMY_RADIUS_RATIO).fill(ENEMY_COLOR);
+    const start = rimPoint(angle, g);
 
+    // Place it on the rim before it's added, so it never shows up at the default position.
+    graphic.position.set(start.x, start.y);
     app.stage.addChild(graphic);
 
     return { angle, phase: "idle", timer: random(IDLE_MIN_MS, IDLE_MAX_MS), blinkClock: 0, graphic };
