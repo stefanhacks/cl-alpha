@@ -5,8 +5,8 @@ import { createBow } from "./prototype/bow";
 import { createWall } from "./prototype/wall";
 
 const MAX_RESOLUTION = 2;
-// Bow and arrow prototype: kept in the project, hidden while the sister mechanic is in development.
-const SHOW_BOW_PROTOTYPE = false;
+// Bow and arrow prototype.
+const SHOW_BOW_PROTOTYPE = true;
 // Sister mechanic: walls grow from the pivot while dragging and disappear on release.
 const SHOW_WALL_PROTOTYPE = true;
 
