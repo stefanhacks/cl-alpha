@@ -1,9 +1,9 @@
 import { Application, Graphics } from "pixi.js";
 
 const WALL_SPAN_DEG = 120;
-const WALL_SEGMENTS = 3;
+const WALL_SEGMENTS = 4;
 const WALL_MAX_REACH_RATIO = 0.5;
-const WALL_THICKNESS = 6;
+const WALL_THICKNESS = 12;
 const WALL_GAP = 0.9;
 const WALL_COLOR = 0x6fa8dc;
 const MIN_PULL = 1;
@@ -13,7 +13,7 @@ type Point = { x: number; y: number };
 export const createWall = (app: Application) => {
   const wall = new Graphics();
   const segmentRad = (WALL_SPAN_DEG / WALL_SEGMENTS) * (Math.PI / 180);
-  const offsets = [-segmentRad, 0, segmentRad];
+  const offsets = Array.from({ length: WALL_SEGMENTS }, (_, i) => (i - (WALL_SEGMENTS - 1) / 2) * segmentRad);
   let lastAngle = 0;
 
   app.stage.addChild(wall);
@@ -25,8 +25,8 @@ export const createWall = (app: Application) => {
     const pullLength = Math.hypot(pullX, pullY);
 
     if (pullLength >= MIN_PULL) {
-      // Walls sit opposite the drag, the same side as the bow.
-      lastAngle = Math.atan2(pullY, pullX) + Math.PI;
+      // Walls follow the cursor's direction from the pivot.
+      lastAngle = Math.atan2(pullY, pullX);
     }
 
     // Grows from the pivot as the pull grows, up to halfway between the pivot and the rim.
