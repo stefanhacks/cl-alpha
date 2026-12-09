@@ -14,7 +14,12 @@ const LABEL_MARGIN = 8;
 
 // Locked reference: the core controller of the game. Everything else is adjacent to or centered on this pivot.
 // Change only with the owner's approval. See docs/gdd.md section 5.
-export const createSlingshotController = (app: Application) => {
+export type SlingshotListeners = {
+  onDrag?: (touch: { x: number; y: number }, pivot: { x: number; y: number }, zoneRadius: number) => void;
+  onRelease?: () => void;
+};
+
+export const createSlingshotController = (app: Application, listeners: SlingshotListeners = {}) => {
   const zone = new Graphics();
   const pivot = new Graphics();
   const touch = new Graphics();
@@ -89,12 +94,18 @@ export const createSlingshotController = (app: Application) => {
       .stroke({ width: 2, color: TARGET_COLOR });
     guide.visible = true;
     label.text = `x: ${Math.round(x)}  y: ${Math.round(y)}`;
+    listeners.onDrag?.(
+      { x, y },
+      { x: pivot.x, y: pivot.y },
+      (Math.min(app.screen.width, app.screen.height) * ZONE_SIZE_RATIO) / 2,
+    );
   };
 
   const hideTouch = () => {
     touch.visible = false;
     target.visible = false;
     guide.visible = false;
+    listeners.onRelease?.();
   };
 
   const isNearPivot = (x: number, y: number) => {

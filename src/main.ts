@@ -1,6 +1,7 @@
 import "./style.css";
 import { Application } from "pixi.js";
 import { createSlingshotController } from "./prefabs/slingshot-controller";
+import { createBow } from "./prototype/bow";
 
 const MAX_RESOLUTION = 2;
 
@@ -15,4 +16,13 @@ await app.init({
 
 document.body.appendChild(app.canvas);
 
-createSlingshotController(app);
+const bow = createBow(app);
+
+createSlingshotController(app, {
+  onDrag: (touch, pivot, radius) => {
+    bow.draw(touch, pivot, radius);
+  },
+  onRelease: () => {
+    bow.hide();
+  },
+});
