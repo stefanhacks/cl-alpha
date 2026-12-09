@@ -4,6 +4,8 @@ import { createSlingshotController } from "./prefabs/slingshot-controller";
 import { createBow } from "./prototype/bow";
 
 const MAX_RESOLUTION = 2;
+// Bow and arrow prototype: kept in the project, hidden while the sister mechanic is in development.
+const SHOW_BOW_PROTOTYPE = false;
 
 const app = new Application();
 
@@ -16,13 +18,13 @@ await app.init({
 
 document.body.appendChild(app.canvas);
 
-const bow = createBow(app);
+const bow = SHOW_BOW_PROTOTYPE ? createBow(app) : null;
 
 createSlingshotController(app, {
   onDrag: (touch, pivot, radius) => {
-    bow.draw(touch, pivot, radius);
+    bow?.draw(touch, pivot, radius);
   },
   onRelease: () => {
-    bow.hide();
+    bow?.hide();
   },
 });
