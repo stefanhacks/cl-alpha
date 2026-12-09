@@ -22,7 +22,7 @@ Three to five short statements that every feature is checked against. TBD.
 
 ## 4. Core gameplay loop
 
-- **Moment to moment:** the player swipes on the screen. Each swipe is measured against a **center point**, which is a game object and a core mechanic, not only a position on screen. Recorded per swipe: distance, angle, and other variables still to be defined.
+- **Moment to moment:** the player drags on the screen from one point to another, like pulling a slingshot. A fixed **center point** is the slingshot's pivot: a game object and a core mechanic, not only a position on screen. Every angle is drawn from it. Recorded per drag: angle, distance, and how long the drag is held. Other variables may follow.
 - **Session loop** (one sitting, from start to end): TBD
 - **Long-term loop** (why the player comes back): TBD
 - **Typical session length:** TBD
@@ -65,6 +65,4 @@ Constraints that shape design: performance budget, save data (local only or none
 
 Decisions still waiting on the owner. Add them here as they come up.
 
-- Swipe distance: is it the length of the swipe itself, or measured from the center point?
-- Which other swipe variables matter (speed, duration, start and end points, direction relative to the center)?
-- Is the center point fixed at the middle of the screen, or can it move?
+- Does drag speed matter, in addition to distance and hold time?
