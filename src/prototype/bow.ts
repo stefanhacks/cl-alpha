@@ -5,6 +5,7 @@ const BOW_SPAN_DEG = 120;
 const BOW_DISTANCE_RATIO = 0.5;
 const ARROW_PULL_RATIO = 0.5;
 const BOW_COLOR = 0xc8a165;
+const BOW_ALPHA = 0.5;
 const STRING_COLOR = 0xffffff;
 const BOW_WIDTH = 6;
 const STRING_WIDTH = 2;
@@ -43,7 +44,7 @@ export const createBow = (app: Application) => {
     bow
       .clear()
       .arc(pivot.x, pivot.y, bowRadius, start, end)
-      .stroke({ width: BOW_WIDTH, color: BOW_COLOR })
+      .stroke({ width: BOW_WIDTH, color: BOW_COLOR, alpha: BOW_ALPHA })
       .moveTo(tipAx, tipAy)
       .lineTo(touch.x, touch.y)
       .moveTo(tipBx, tipBy)
