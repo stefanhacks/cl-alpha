@@ -7,6 +7,7 @@ const ARROW_PULL_RATIO = 0.5;
 const BOW_COLOR = 0xc8a165;
 const BOW_ALPHA = 0.5;
 const STRING_COLOR = 0xffffff;
+const STRING_ALPHA = 0.4;
 const BOW_WIDTH = 6;
 const STRING_WIDTH = 2;
 const MIN_PULL = 1;
@@ -49,7 +50,7 @@ export const createBow = (app: Application) => {
       .lineTo(touch.x, touch.y)
       .moveTo(tipBx, tipBy)
       .lineTo(touch.x, touch.y)
-      .stroke({ width: STRING_WIDTH, color: STRING_COLOR });
+      .stroke({ width: STRING_WIDTH, color: STRING_COLOR, alpha: STRING_ALPHA });
     bow.visible = true;
 
     lastDrag = {
