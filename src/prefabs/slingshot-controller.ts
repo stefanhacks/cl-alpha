@@ -9,6 +9,7 @@ const ZONE_ALPHA = 0.25;
 const TOUCH_SIZE_RATIO = 0.08;
 const TOUCH_COLOR = 0xffffff;
 const TARGET_COLOR = 0xff6666;
+const SHOW_TARGET_FEEDBACK = false;
 const TOUCH_ALPHA = 0.5;
 const LABEL_MARGIN = 8;
 
@@ -86,13 +87,13 @@ export const createSlingshotController = (app: Application, listeners: Slingshot
     touch.visible = true;
     target.position.set(mirrorX, mirrorY);
     target.rotation = Math.atan2(pivot.y - y, pivot.x - x);
-    target.visible = true;
+    target.visible = SHOW_TARGET_FEEDBACK;
     guide
       .clear()
       .moveTo(pivot.x, pivot.y)
       .lineTo(mirrorX, mirrorY)
       .stroke({ width: 2, color: TARGET_COLOR });
-    guide.visible = true;
+    guide.visible = SHOW_TARGET_FEEDBACK;
     label.text = `x: ${Math.round(x)}  y: ${Math.round(y)}`;
     listeners.onDrag?.(
       { x, y },
