@@ -67,8 +67,23 @@ const layout = (width: number, height: number) => {
 
 let activePointerId: number | null = null;
 
+const clampToZone = (x: number, y: number) => {
+  const dx = x - pivot.x;
+  const dy = y - pivot.y;
+  const distance = Math.hypot(dx, dy);
+  const zoneRadius = (Math.min(app.screen.width, app.screen.height) * ZONE_SIZE_RATIO) / 2;
+
+  if (distance <= zoneRadius) {
+    return { x, y };
+  }
+
+  const scale = zoneRadius / distance;
+
+  return { x: pivot.x + dx * scale, y: pivot.y + dy * scale };
+};
+
 const showTouch = (event: FederatedPointerEvent) => {
-  const { x, y } = event.global;
+  const { x, y } = clampToZone(event.global.x, event.global.y);
   const mirrorX = 2 * pivot.x - x;
   const mirrorY = 2 * pivot.y - y;
 
