@@ -11,7 +11,7 @@ const STRING_WIDTH = 2;
 const MIN_PULL = 1;
 
 type Point = { x: number; y: number };
-type DragState = { pullLength: number; pivot: Point; radius: number; angle: number };
+type DragState = { pullLength: number; touch: Point; pivot: Point; radius: number; angle: number };
 
 export const createBow = (app: Application) => {
   const bow = new Graphics();
@@ -51,19 +51,24 @@ export const createBow = (app: Application) => {
       .stroke({ width: STRING_WIDTH, color: STRING_COLOR });
     bow.visible = true;
 
-    lastDrag = { pullLength, pivot: { x: pivot.x, y: pivot.y }, radius, angle: lastAngle };
+    lastDrag = {
+      pullLength,
+      touch: { x: touch.x, y: touch.y },
+      pivot: { x: pivot.x, y: pivot.y },
+      radius,
+      angle: lastAngle,
+    };
   };
 
   const hide = () => {
     bow.visible = false;
 
     if (lastDrag && lastDrag.pullLength >= lastDrag.radius * ARROW_PULL_RATIO) {
-      const { pivot, radius, angle } = lastDrag;
-      const bowRadius = radius * BOW_DISTANCE_RATIO;
-      const from = { x: pivot.x + bowRadius * Math.cos(angle), y: pivot.y + bowRadius * Math.sin(angle) };
-      const to = { x: pivot.x + radius * Math.cos(angle + Math.PI), y: pivot.y + radius * Math.sin(angle + Math.PI) };
+      // The arrow leaves the release point, crosses the pivot and lands on the rim on the bow's side.
+      const { touch, pivot, radius, angle } = lastDrag;
+      const to = { x: pivot.x + radius * Math.cos(angle), y: pivot.y + radius * Math.sin(angle) };
 
-      shooter.fire(from, to);
+      shooter.fire(touch, to);
     }
 
     lastDrag = null;
