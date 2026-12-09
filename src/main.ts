@@ -44,11 +44,12 @@ const layout = (width: number, height: number) => {
   pivot.clear().circle(0, 0, (shortSide * PIVOT_SIZE_RATIO) / 2).fill(PIVOT_COLOR);
   pivot.position.set(width / 2, height / 2);
   touch.clear().circle(0, 0, touchRadius).fill(TOUCH_COLOR);
-  const halfWidth = touchRadius * Math.cos(Math.PI / 6);
+  const triangleHeight = touchRadius * 2;
 
+  // Base sits on the local origin and the tip points along +x, so rotation aims it.
   target
     .clear()
-    .poly([0, -touchRadius, halfWidth, touchRadius / 2, -halfWidth, touchRadius / 2])
+    .poly([0, -touchRadius, triangleHeight, 0, 0, touchRadius])
     .fill(TARGET_COLOR);
   label.position.set(width - LABEL_MARGIN, height - LABEL_MARGIN);
 };
@@ -57,12 +58,10 @@ let activePointerId: number | null = null;
 
 const showTouch = (event: FederatedPointerEvent) => {
   const { x, y } = event.global;
-  const mirrorX = 2 * pivot.x - x;
-  const mirrorY = 2 * pivot.y - y;
-
   touch.position.set(x, y);
   touch.visible = true;
-  target.position.set(mirrorX, mirrorY);
+  target.position.copyFrom(pivot.position);
+  target.rotation = Math.atan2(pivot.y - y, pivot.x - x);
   target.visible = true;
   label.text = `x: ${Math.round(x)}  y: ${Math.round(y)}`;
 };
