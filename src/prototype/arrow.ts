@@ -4,7 +4,7 @@ const ARROW_LENGTH = 40;
 const ARROW_COLOR = 0xffd27f;
 const SHAFT_WIDTH = 3;
 const HEAD_SIZE = 10;
-const FLIGHT_MS = 375;
+const FLIGHT_MS = 469;
 
 export const createArrowShot = (app: Application) => {
   const fire = (start: { x: number; y: number }, end: { x: number; y: number }) => {
