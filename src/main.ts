@@ -3,6 +3,7 @@ import { Application } from "pixi.js";
 import { createSlingshotController } from "./prefabs/slingshot-controller";
 import { createBow } from "./prototype/bow";
 import { createWall } from "./prototype/wall";
+import { createEnemies } from "./prototype/enemies";
 
 const MAX_RESOLUTION = 2;
 // Bow and arrow prototype.
@@ -21,8 +22,8 @@ await app.init({
 
 document.body.appendChild(app.canvas);
 
-const bow = SHOW_BOW_PROTOTYPE ? createBow(app) : null;
 const wall = SHOW_WALL_PROTOTYPE ? createWall(app) : null;
+const bow = SHOW_BOW_PROTOTYPE ? createBow(app, (x, y) => enemies.hitAt(x, y)) : null;
 
 createSlingshotController(app, {
   onDrag: (touch, pivot, radius) => {
@@ -34,3 +35,5 @@ createSlingshotController(app, {
     wall?.hide();
   },
 });
+
+const enemies = createEnemies(app, () => wall?.getSegments() ?? []);

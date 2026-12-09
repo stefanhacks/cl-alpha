@@ -15,7 +15,7 @@ const MIN_PULL = 1;
 type Point = { x: number; y: number };
 type DragState = { pullLength: number; touch: Point; pivot: Point; radius: number; angle: number };
 
-export const createBow = (app: Application) => {
+export const createBow = (app: Application, onArrowFrame?: (x: number, y: number) => void) => {
   const bow = new Graphics();
   const shooter = createArrowShot(app);
   const halfSpan = (BOW_SPAN_DEG * Math.PI) / 360;
@@ -70,7 +70,7 @@ export const createBow = (app: Application) => {
       const { touch, pivot, radius, angle } = lastDrag;
       const to = { x: pivot.x + radius * Math.cos(angle), y: pivot.y + radius * Math.sin(angle) };
 
-      shooter.fire(touch, to);
+      shooter.fire(touch, to, onArrowFrame);
     }
 
     lastDrag = null;

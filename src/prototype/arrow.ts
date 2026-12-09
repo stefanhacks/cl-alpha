@@ -7,7 +7,11 @@ const HEAD_SIZE = 10;
 const FLIGHT_MS = 469;
 
 export const createArrowShot = (app: Application) => {
-  const fire = (start: { x: number; y: number }, end: { x: number; y: number }) => {
+  const fire = (
+    start: { x: number; y: number },
+    end: { x: number; y: number },
+    onFrame?: (x: number, y: number) => void,
+  ) => {
     const arrow = new Graphics()
       .moveTo(-ARROW_LENGTH / 2, 0)
       .lineTo(ARROW_LENGTH / 2, 0)
@@ -25,7 +29,11 @@ export const createArrowShot = (app: Application) => {
 
       const t = Math.min(elapsed / FLIGHT_MS, 1);
 
-      arrow.position.set(start.x + (end.x - start.x) * t, start.y + (end.y - start.y) * t);
+      const x = start.x + (end.x - start.x) * t;
+      const y = start.y + (end.y - start.y) * t;
+
+      arrow.position.set(x, y);
+      onFrame?.(x, y);
 
       if (t >= 1) {
         app.ticker.remove(update);

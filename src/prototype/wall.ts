@@ -10,11 +10,21 @@ const MIN_PULL = 1;
 
 type Point = { x: number; y: number };
 
+export type ShieldSegment = {
+  cx: number;
+  cy: number;
+  nx: number;
+  ny: number;
+  halfLen: number;
+  halfThick: number;
+};
+
 export const createWall = (app: Application) => {
   const wall = new Graphics();
   const segmentRad = (WALL_SPAN_DEG / WALL_SEGMENTS) * (Math.PI / 180);
   const offsets = Array.from({ length: WALL_SEGMENTS }, (_, i) => (i - (WALL_SEGMENTS - 1) / 2) * segmentRad);
   let lastAngle = 0;
+  let segments: ShieldSegment[] = [];
 
   app.stage.addChild(wall);
   wall.visible = false;
@@ -35,6 +45,7 @@ export const createWall = (app: Application) => {
     const halfThickness = WALL_THICKNESS / 2;
 
     wall.clear();
+    segments = [];
 
     for (const offset of offsets) {
       const angle = lastAngle + offset;
@@ -44,6 +55,8 @@ export const createWall = (app: Application) => {
       const ty = nx;
       const cx = pivot.x + reach * nx;
       const cy = pivot.y + reach * ny;
+
+      segments.push({ cx, cy, nx, ny, halfLen: half, halfThick: halfThickness });
 
       wall
         .poly([
@@ -65,7 +78,10 @@ export const createWall = (app: Application) => {
   const hide = () => {
     wall.visible = false;
     wall.clear();
+    segments = [];
   };
 
-  return { draw, hide };
+  const getSegments = () => segments;
+
+  return { draw, hide, getSegments };
 };
