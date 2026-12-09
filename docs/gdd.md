@@ -38,7 +38,7 @@ Three to five short statements that every feature is checked against. TBD.
 
 - **Moment to moment:** the player presses near the pivot and drags outward. While the drag is held, a shield grows toward the drag and a bow is drawn on the opposite side, with a red mark on the rim showing where the arrow will land. Releasing after pulling at least halfway to the rim fires an arrow through the pivot toward that mark. Releasing also drops the shield.
 - **The tension this creates:** the same pull that grows the shield also arms the bow. Holding protects the pivot; releasing attacks but leaves it open.
-- **Session loop** (one sitting, from start to end): survive as long as possible while enemies get more numerous and aggressive, with a boss fight every 30 s of normal play. One projectile reaching the pivot ends the run; the next run starts immediately. See section 6.
+- **Session loop** (one sitting, from start to end): survive as long as possible while enemies get more numerous and aggressive, with a boss fight every 30 s of normal play. Each projectile reaching the pivot costs one of 3 lives, and a boss kill gives one back. Losing the last life ends the run; the next run starts immediately. See section 6.
 - **Long-term loop** (why the player comes back): TBD
 - **Typical session length:** TBD
 
@@ -105,7 +105,7 @@ How many enemies there are and how fast they act comes from the difficulty curve
 - **After firing:** it turns red at the moment it fires and stays red. From then on it is a normal enemy and dies to one arrow.
 - **Behavior:** otherwise the same as a red enemy (same idle, blink, stand still and fire cycle).
 - **Rarity:** each new enemy has a 15% → 30% chance of being armored. At most one yellow enemy is on screen at a time, two once the difficulty curve has peaked (1:15). Red, already-fired armored enemies don't count toward that limit.
-- **Reaching the pivot:** ends the run (section 6). Every enemy and projectile is cleared and the pivot flashes white for 250 ms.
+- **Reaching the pivot:** the projectile is removed, the pivot flashes white for 250 ms and the player loses a life (section 6).
 
 ### 5.5 Boss
 
@@ -118,7 +118,8 @@ Implemented in `src/prototype/enemies.ts` (constants starting with `BOSS_`).
 - **Movement:** circles the rim like the others, in a random direction, at a random 0.5× to 2× the current enemy speed.
 - **Attack cycle:** idle (blue, moving) → warning (blinks red and blue, standing still) → fires one projectile at the pivot like any enemy → stays red for 2 s → blinks blue for 0.8 s → blue again.
 - **Vulnerability:** arrows only damage it from the moment it fires until it turns blue again (red and blinking blue). At any other time an arrow that reaches it stops with no effect.
-- **Health:** 3 hits for the first boss of a run, one more for each later boss, up to 6.
+- **Health:** at least 3 hits: 3 for the first boss of a run, one more for each later boss, up to 6.
+- **Reward:** killing a boss restores one life, up to the maximum of 3.
 - **During the fight:** no regular enemies spawn. Difficulty time keeps running.
 - **After the fight:** normal spawning resumes from an empty field.
 - **Design note:** the shield faces the drag and the arrow lands opposite it, so the player can't aim at the boss and block its shot with the same drag. Blocking the shot, then re-aiming within the 2.8 s vulnerable window, is the intended challenge.
@@ -134,7 +135,8 @@ Implemented in `src/prototype/enemies.ts` (constants starting with `BOSS_`).
 
 Implemented in `src/prototype/game.ts`.
 
-- **Failure state:** one projectile reaching the pivot ends the run. Everything resets (enemies, projectiles, shield, timer, stats) and a new run starts right away, with a short "Hit! Run over" banner showing the run's time and kills.
+- **Lives:** a run starts with 3. Each projectile that reaches the pivot costs one ("Hit! 2 lives left" banner). Each boss kill restores one, never above 3. There is no invulnerability after a hit, so two shots landing close together cost two lives.
+- **Failure state:** losing the last life ends the run. Everything resets (enemies, projectiles, boss, shield, timer, stats, lives) and a new run starts right away, with a short "Run over" banner showing the run's time and kills.
 - **Levels:** a new level every 10 s. Each level adds one enemy slot: 2 enemies at level 1, up to 8 at level 7 (1:00).
 - **Bosses:** every 30 s of normal play (see 5.5). Each boss in a run has more health and more minions.
 - **Difficulty curve:** every timing and speed in 5.4 moves linearly from its start to its max value over the first 75 s (1:15), then holds. The shortening idle time means enemies, including newly spawned ones, fire sooner as the run goes on.
@@ -156,9 +158,9 @@ Music, sound effects, feedback cues. TBD. The prototype has no audio.
 ## 10. UI and UX
 
 - **In game:** the aim mark on the rim and the shield's opacity are the gameplay feedback. The bottom-right coordinate label is debug output.
-- **HUD** (top left, prototype text): run time and level; kills, bosses killed and shots with accuracy (shots that did damage / shots); shield blocks; a boss line (countdown to the next boss, "Boss incoming!", the boss's HP, or "Clear the minions"); best time and best kills; the last run's time and kills.
+- **HUD** (top left, prototype text): run time, level and lives; kills, bosses killed and shots with accuracy (shots that did damage / shots); shield blocks; a boss line (countdown to the next boss, "Boss incoming!", the boss's HP, or "Clear the minions"); best time and best kills; the last run's time and kills.
 - **Best run:** the best time and best kills are tracked separately and saved in the browser (`localStorage`), so they survive a reload on the same device.
-- **Run over:** a red banner near the top for 2.5 s with the finished run's time and kills.
+- **Banner:** a red line under the HUD for 2.5 s: lives left after a hit, "Boss down!" (with the life gained, if any), or "Run over" with the finished run's time and kills.
 - **Screens and flow** (title, pause, results), onboarding and tutorial: TBD. There is no title or pause; the game starts on load.
 
 ## 11. Technical notes
@@ -183,7 +185,7 @@ Decisions still waiting on the owner. Add them here as they come up.
 - **Difficulty numbers:** the curve in section 6 was sped up once, then sped up again and rolled back as too hard. Does a run feel right at the start, around 0:30 and past 1:15?
 - **Armored rarity:** is 15% → 30%, with one at a time (two at peak), rare enough?
 - **Boss window:** the boss is vulnerable for 2.8 s after firing, and its shot reaches the pivot in about 1–1.6 s. Is that window fair?
-- **Lives:** the run ends on the first hit. Keep it, or allow a few hits before losing?
+- **Hit recovery:** should the player get a short invulnerability after losing a life, so two close shots don't cost two lives?
 
 ### Deferred
 

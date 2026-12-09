@@ -55,7 +55,8 @@ type EnemyHooks = {
   onKill: () => void;
   onBossHit: () => void;
   onBossKill: () => void;
-  onPivotHit: () => void;
+  // Returns whether the run goes on; on false the caller resets the field.
+  onPivotHit: () => boolean;
 };
 
 // Armored enemies are yellow and can't be killed until they fire; then they turn red for good.
@@ -276,8 +277,10 @@ export const createEnemies = (app: Application, hooks: EnemyHooks) => {
       return Math.abs(across) <= s.halfThick + projectileRadius && Math.abs(along) <= s.halfLen + projectileRadius;
     });
 
-  // Moves projectiles; returns true if one reached the pivot.
+  // Moves projectiles; removes and counts the ones that reached the pivot.
   const updateProjectiles = (dtSec: number, g: Geometry) => {
+    let pivotHits = 0;
+
     const segments = hooks.getShield();
     const projectileRadius = g.shortSide * PROJECTILE_RADIUS_RATIO;
     const pivotRadius = g.shortSide * PIVOT_RADIUS_RATIO;
@@ -298,11 +301,13 @@ export const createEnemies = (app: Application, hooks: EnemyHooks) => {
         projectiles.splice(i, 1);
         hooks.onShieldHit();
       } else if (Math.hypot(g.x - p.x, g.y - p.y) <= pivotRadius + projectileRadius) {
-        return true;
+        p.graphic.destroy();
+        projectiles.splice(i, 1);
+        pivotHits += 1;
       }
     }
 
-    return false;
+    return pivotHits;
   };
 
   // Removes every regular enemy and projectile (not the boss).
@@ -461,13 +466,18 @@ export const createEnemies = (app: Application, hooks: EnemyHooks) => {
       updateBoss(boss, dtMs, g, d);
     }
 
-    if (updateProjectiles(dtMs / 1000, g)) {
-      reset();
+    const pivotHits = updateProjectiles(dtMs / 1000, g);
+
+    // Each hit costs a life; stop counting once the run has ended (the field was reset).
+    for (let i = 0; i < pivotHits; i++) {
       flashTimer = FLASH_MS;
-      hooks.onPivotHit();
-    } else {
-      updateFlow(dtMs, d);
+
+      if (!hooks.onPivotHit()) {
+        break;
+      }
     }
+
+    updateFlow(dtMs, d);
 
     flash.position.set(g.x, g.y);
     flash.visible = flashTimer > 0;

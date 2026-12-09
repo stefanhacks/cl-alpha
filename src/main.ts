@@ -60,10 +60,17 @@ const enemies = createEnemies(app, {
   onBossKill: () => {
     game.recordBossKill();
   },
-  // One hit to the pivot ends the run; enemies have already cleared themselves.
+  // Each hit costs a life; the last one ends the run and resets the field.
   onPivotHit: () => {
+    if (game.loseLife()) {
+      return true;
+    }
+
+    enemies.reset();
     wall?.reset();
     game.endRun();
+
+    return false;
   },
 });
 
