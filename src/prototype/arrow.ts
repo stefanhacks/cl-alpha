@@ -10,7 +10,7 @@ export const createArrowShot = (app: Application) => {
   const fire = (
     start: { x: number; y: number },
     end: { x: number; y: number },
-    onFrame?: (x: number, y: number) => void,
+    onFrame?: (x: number, y: number) => boolean,
   ) => {
     const arrow = new Graphics()
       .moveTo(-ARROW_LENGTH / 2, 0)
@@ -33,9 +33,11 @@ export const createArrowShot = (app: Application) => {
       const y = start.y + (end.y - start.y) * t;
 
       arrow.position.set(x, y);
-      onFrame?.(x, y);
 
-      if (t >= 1) {
+      // onFrame returns true when the arrow hits something; the arrow is then destroyed.
+      const hit = onFrame?.(x, y) ?? false;
+
+      if (hit || t >= 1) {
         app.ticker.remove(update);
         arrow.destroy();
       }

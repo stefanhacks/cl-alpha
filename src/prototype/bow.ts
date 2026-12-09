@@ -16,7 +16,7 @@ type Point = { x: number; y: number };
 type DragState = { pullLength: number; touch: Point; pivot: Point; radius: number; angle: number };
 
 type BowHooks = {
-  onArrowFrame?: (x: number, y: number) => void;
+  onArrowFrame?: (x: number, y: number) => boolean;
   onFire?: () => void;
 };
 
@@ -79,9 +79,11 @@ export const createBow = (app: Application, hooks: BowHooks = {}) => {
       const dirX = to.x - touch.x;
       const dirY = to.y - touch.y;
       const afterPivot = (x: number, y: number) => {
-        if ((x - pivot.x) * dirX + (y - pivot.y) * dirY >= 0) {
-          hooks.onArrowFrame?.(x, y);
+        if ((x - pivot.x) * dirX + (y - pivot.y) * dirY < 0) {
+          return false;
         }
+
+        return hooks.onArrowFrame?.(x, y) ?? false;
       };
 
       shooter.fire(touch, to, afterPivot);

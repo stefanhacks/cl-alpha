@@ -24,9 +24,7 @@ document.body.appendChild(app.canvas);
 
 const wall = SHOW_WALL_PROTOTYPE ? createWall(app) : null;
 const bowHooks = {
-  onArrowFrame: (x: number, y: number) => {
-    enemies.hitAt(x, y);
-  },
+  onArrowFrame: (x: number, y: number) => enemies.hitAt(x, y),
   onFire: () => {
     wall?.reset();
   },

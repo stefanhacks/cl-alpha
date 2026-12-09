@@ -138,6 +138,7 @@ export const createEnemies = (app: Application, getShield: () => ShieldSegment[]
     }
   };
 
+  // Kills at most one enemy per call and reports whether it did.
   const hitAt = (x: number, y: number) => {
     const g = geometry();
     const hitRadius = g.shortSide * (ENEMY_RADIUS_RATIO + ENEMY_HIT_PAD_RATIO);
@@ -151,9 +152,11 @@ export const createEnemies = (app: Application, getShield: () => ShieldSegment[]
         enemies.splice(i, 1);
         respawns.push(random(RESPAWN_MIN_MS, RESPAWN_MAX_MS));
 
-        return;
+        return true;
       }
     }
+
+    return false;
   };
 
   const update = (ticker: Ticker) => {
