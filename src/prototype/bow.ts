@@ -1,6 +1,7 @@
 import { Application, Graphics } from "pixi.js";
 
 const BOW_SPAN_DEG = 120;
+const BOW_DISTANCE_RATIO = 0.5;
 const BOW_COLOR = 0xc8a165;
 const STRING_COLOR = 0xffffff;
 const BOW_WIDTH = 6;
@@ -23,16 +24,17 @@ export const createBow = (app: Application) => {
       lastAngle = Math.atan2(pullY, pullX) + Math.PI;
     }
 
+    const bowRadius = radius * BOW_DISTANCE_RATIO;
     const start = lastAngle - halfSpan;
     const end = lastAngle + halfSpan;
-    const tipAx = pivot.x + radius * Math.cos(start);
-    const tipAy = pivot.y + radius * Math.sin(start);
-    const tipBx = pivot.x + radius * Math.cos(end);
-    const tipBy = pivot.y + radius * Math.sin(end);
+    const tipAx = pivot.x + bowRadius * Math.cos(start);
+    const tipAy = pivot.y + bowRadius * Math.sin(start);
+    const tipBx = pivot.x + bowRadius * Math.cos(end);
+    const tipBy = pivot.y + bowRadius * Math.sin(end);
 
     bow
       .clear()
-      .arc(pivot.x, pivot.y, radius, start, end)
+      .arc(pivot.x, pivot.y, bowRadius, start, end)
       .stroke({ width: BOW_WIDTH, color: BOW_COLOR })
       .moveTo(tipAx, tipAy)
       .lineTo(touch.x, touch.y)
