@@ -3,6 +3,7 @@ import { Application, FederatedPointerEvent, Graphics, Text } from "pixi.js";
 
 const PIVOT_SIZE_RATIO = 0.05;
 const PIVOT_COLOR = 0x00ff00;
+const GRAB_RADIUS_RATIO = 0.1;
 const ZONE_SIZE_RATIO = 0.8;
 const ZONE_COLOR = 0xffffff;
 const ZONE_ALPHA = 0.25;
@@ -91,8 +92,20 @@ const hideTouch = () => {
   guide.visible = false;
 };
 
+const isNearPivot = (x: number, y: number) => {
+  const grabRadius = Math.min(app.screen.width, app.screen.height) * GRAB_RADIUS_RATIO;
+  const dx = x - pivot.x;
+  const dy = y - pivot.y;
+
+  return dx * dx + dy * dy <= grabRadius * grabRadius;
+};
+
 const onPointerDown = (event: FederatedPointerEvent) => {
   if (activePointerId !== null) {
+    return;
+  }
+
+  if (!isNearPivot(event.global.x, event.global.y)) {
     return;
   }
 
