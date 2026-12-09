@@ -8,10 +8,9 @@ const BOW_COLOR = 0xc8a165;
 const BOW_ALPHA = 0.5;
 const STRING_COLOR = 0xffffff;
 const STRING_ALPHA = 0.4;
-const CROSSHAIR_COLOR = 0xffffff;
-const CROSSHAIR_ALPHA = 0.8;
-const CROSSHAIR_RADIUS_RATIO = 0.12;
-const CROSSHAIR_TICK_RATIO = 1.5;
+const CROSSHAIR_COLOR = 0xff3333;
+const CROSSHAIR_WIDTH = 3;
+const CROSSHAIR_HALF_LENGTH_RATIO = 0.075;
 const BOW_WIDTH = 6;
 const STRING_WIDTH = 2;
 const MIN_PULL = 1;
@@ -63,21 +62,18 @@ export const createBow = (app: Application, hooks: BowHooks = {}) => {
       .stroke({ width: STRING_WIDTH, color: STRING_COLOR, alpha: STRING_ALPHA });
     bow.visible = true;
 
-    // Crosshair marks where the arrow will land: the rim point on the bow's side.
-    const landing = { x: pivot.x + radius * Math.cos(lastAngle), y: pivot.y + radius * Math.sin(lastAngle) };
-    const crossRadius = radius * CROSSHAIR_RADIUS_RATIO;
-    const tick = crossRadius * CROSSHAIR_TICK_RATIO;
+    // Red tick across the rim, radial to it, where the arrow will land: the rim point on the bow's side.
+    const half = radius * CROSSHAIR_HALF_LENGTH_RATIO;
+    const dirX = Math.cos(lastAngle);
+    const dirY = Math.sin(lastAngle);
+    const landingX = pivot.x + radius * dirX;
+    const landingY = pivot.y + radius * dirY;
 
     crosshair
       .clear()
-      .circle(0, 0, crossRadius)
-      .stroke({ width: 2, color: CROSSHAIR_COLOR, alpha: CROSSHAIR_ALPHA })
-      .moveTo(-tick, 0)
-      .lineTo(tick, 0)
-      .moveTo(0, -tick)
-      .lineTo(0, tick)
-      .stroke({ width: 2, color: CROSSHAIR_COLOR, alpha: CROSSHAIR_ALPHA });
-    crosshair.position.set(landing.x, landing.y);
+      .moveTo(landingX - dirX * half, landingY - dirY * half)
+      .lineTo(landingX + dirX * half, landingY + dirY * half)
+      .stroke({ width: CROSSHAIR_WIDTH, color: CROSSHAIR_COLOR });
     crosshair.visible = true;
 
     lastDrag = {
