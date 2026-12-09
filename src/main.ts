@@ -5,6 +5,7 @@ const PIVOT_SIZE_RATIO = 0.05;
 const PIVOT_COLOR = 0x00ff00;
 const TOUCH_SIZE_RATIO = 0.08;
 const TOUCH_COLOR = 0xffffff;
+const TARGET_COLOR = 0xff6666;
 const TOUCH_ALPHA = 0.5;
 const LABEL_MARGIN = 8;
 const MAX_RESOLUTION = 2;
@@ -22,6 +23,7 @@ document.body.appendChild(app.canvas);
 
 const pivot = new Graphics();
 const touch = new Graphics();
+const target = new Graphics();
 const label = new Text({
   text: "",
   style: { fill: TOUCH_COLOR, fontFamily: "monospace", fontSize: 14 },
@@ -29,16 +31,25 @@ const label = new Text({
 
 touch.alpha = TOUCH_ALPHA;
 touch.visible = false;
+target.alpha = TOUCH_ALPHA;
+target.visible = false;
 label.anchor.set(1, 1);
 
-app.stage.addChild(pivot, touch, label);
+app.stage.addChild(pivot, target, touch, label);
 
 const layout = (width: number, height: number) => {
   const shortSide = Math.min(width, height);
+  const touchRadius = (shortSide * TOUCH_SIZE_RATIO) / 2;
 
   pivot.clear().circle(0, 0, (shortSide * PIVOT_SIZE_RATIO) / 2).fill(PIVOT_COLOR);
   pivot.position.set(width / 2, height / 2);
-  touch.clear().circle(0, 0, (shortSide * TOUCH_SIZE_RATIO) / 2).fill(TOUCH_COLOR);
+  touch.clear().circle(0, 0, touchRadius).fill(TOUCH_COLOR);
+  const halfWidth = touchRadius * Math.cos(Math.PI / 6);
+
+  target
+    .clear()
+    .poly([0, -touchRadius, halfWidth, touchRadius / 2, -halfWidth, touchRadius / 2])
+    .fill(TARGET_COLOR);
   label.position.set(width - LABEL_MARGIN, height - LABEL_MARGIN);
 };
 
@@ -46,10 +57,19 @@ let activePointerId: number | null = null;
 
 const showTouch = (event: FederatedPointerEvent) => {
   const { x, y } = event.global;
+  const mirrorX = 2 * pivot.x - x;
+  const mirrorY = 2 * pivot.y - y;
 
   touch.position.set(x, y);
   touch.visible = true;
+  target.position.set(mirrorX, mirrorY);
+  target.visible = true;
   label.text = `x: ${Math.round(x)}  y: ${Math.round(y)}`;
+};
+
+const hideTouch = () => {
+  touch.visible = false;
+  target.visible = false;
 };
 
 const onPointerDown = (event: FederatedPointerEvent) => {
@@ -70,7 +90,7 @@ const onPointerMove = (event: FederatedPointerEvent) => {
 const onPointerUp = (event: FederatedPointerEvent) => {
   if (event.pointerId === activePointerId) {
     activePointerId = null;
-    touch.visible = false;
+    hideTouch();
   }
 };
 
