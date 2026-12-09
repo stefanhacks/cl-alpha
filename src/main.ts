@@ -24,6 +24,7 @@ document.body.appendChild(app.canvas);
 const pivot = new Graphics();
 const touch = new Graphics();
 const target = new Graphics();
+const guide = new Graphics();
 const label = new Text({
   text: "",
   style: { fill: TOUCH_COLOR, fontFamily: "monospace", fontSize: 14 },
@@ -33,9 +34,11 @@ touch.alpha = TOUCH_ALPHA;
 touch.visible = false;
 target.alpha = TOUCH_ALPHA;
 target.visible = false;
+guide.alpha = TOUCH_ALPHA;
+guide.visible = false;
 label.anchor.set(1, 1);
 
-app.stage.addChild(pivot, target, touch, label);
+app.stage.addChild(pivot, guide, target, touch, label);
 
 const layout = (width: number, height: number) => {
   const shortSide = Math.min(width, height);
@@ -44,12 +47,12 @@ const layout = (width: number, height: number) => {
   pivot.clear().circle(0, 0, (shortSide * PIVOT_SIZE_RATIO) / 2).fill(PIVOT_COLOR);
   pivot.position.set(width / 2, height / 2);
   touch.clear().circle(0, 0, touchRadius).fill(TOUCH_COLOR);
-  const triangleHeight = touchRadius * 2;
+  const halfHeight = touchRadius;
 
-  // Base sits on the local origin and the tip points along +x, so rotation aims it.
+  // Centered on the local origin with the tip on +x, so rotation aims it away from the pivot.
   target
     .clear()
-    .poly([0, -touchRadius, triangleHeight, 0, 0, touchRadius])
+    .poly([halfHeight, 0, -halfHeight, -touchRadius, -halfHeight, touchRadius])
     .fill(TARGET_COLOR);
   label.position.set(width - LABEL_MARGIN, height - LABEL_MARGIN);
 };
@@ -58,17 +61,27 @@ let activePointerId: number | null = null;
 
 const showTouch = (event: FederatedPointerEvent) => {
   const { x, y } = event.global;
+  const mirrorX = 2 * pivot.x - x;
+  const mirrorY = 2 * pivot.y - y;
+
   touch.position.set(x, y);
   touch.visible = true;
-  target.position.copyFrom(pivot.position);
+  target.position.set(mirrorX, mirrorY);
   target.rotation = Math.atan2(pivot.y - y, pivot.x - x);
   target.visible = true;
+  guide
+    .clear()
+    .moveTo(pivot.x, pivot.y)
+    .lineTo(mirrorX, mirrorY)
+    .stroke({ width: 2, color: TARGET_COLOR });
+  guide.visible = true;
   label.text = `x: ${Math.round(x)}  y: ${Math.round(y)}`;
 };
 
 const hideTouch = () => {
   touch.visible = false;
   target.visible = false;
+  guide.visible = false;
 };
 
 const onPointerDown = (event: FederatedPointerEvent) => {
