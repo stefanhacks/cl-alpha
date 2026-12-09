@@ -4,6 +4,7 @@ import { createSlingshotController } from "./prefabs/slingshot-controller";
 import { createBow } from "./prototype/bow";
 import { createWall } from "./prototype/wall";
 import { createEnemies } from "./prototype/enemies";
+import { createGame } from "./prototype/game";
 
 const MAX_RESOLUTION = 2;
 // Bow and arrow prototype.
@@ -27,6 +28,7 @@ const bowHooks = {
   onArrowFrame: (x: number, y: number) => enemies.hitAt(x, y),
   onFire: () => {
     wall?.reset();
+    game.recordShot();
   },
 };
 const bow = SHOW_BOW_PROTOTYPE ? createBow(app, bowHooks) : null;
@@ -42,10 +44,22 @@ createSlingshotController(app, {
   },
 });
 
-const enemies = createEnemies(
-  app,
-  () => wall?.getSegments() ?? [],
-  () => {
+const enemies = createEnemies(app, {
+  getDifficulty: () => game.difficulty(),
+  getShield: () => wall?.getSegments() ?? [],
+  onShieldHit: () => {
     wall?.registerHit();
+    game.recordBlock();
   },
-);
+  onKill: () => {
+    game.recordKill();
+  },
+  // One hit to the pivot ends the run; enemies have already cleared themselves.
+  onPivotHit: () => {
+    wall?.reset();
+    game.endRun();
+  },
+});
+
+// Created last so the HUD draws on top of everything.
+const game = createGame(app);

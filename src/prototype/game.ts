@@ -1,0 +1,158 @@
+import { Application, Text, Ticker } from "pixi.js";
+import type { Difficulty } from "./enemies";
+
+// Difficulty ramps from the first to the last value over RAMP_SECONDS, then holds.
+const RAMP_SECONDS = 150;
+// A new level, and one more enemy slot, every LEVEL_SECONDS.
+const LEVEL_SECONDS = 20;
+const START_ENEMIES = 2;
+const MAX_ENEMIES = 8;
+const SPAWN_DELAY_MIN_MS: [number, number] = [1500, 400];
+const SPAWN_DELAY_MAX_MS: [number, number] = [3500, 1200];
+const IDLE_MIN_MS: [number, number] = [2500, 800];
+const IDLE_MAX_MS: [number, number] = [5000, 2000];
+const BLINK_MS: [number, number] = [600, 400];
+const STILL_MS: [number, number] = [600, 300];
+const SPIN: [number, number] = [0.15, 0.35];
+const PROJECTILE_SPEED: [number, number] = [0.6, 1.1];
+
+const HUD_MARGIN = 8;
+const HUD_ALPHA = 0.85;
+const BANNER_MS = 2500;
+const BANNER_FADE_MS = 500;
+const BANNER_TOP_RATIO = 0.12;
+const BEST_KEY = "cl-alpha-best";
+
+type Run = { timeMs: number; kills: number; shots: number; blocks: number };
+type Best = { timeMs: number; kills: number };
+
+const lerp = ([from, to]: [number, number], t: number) => from + (to - from) * t;
+
+const formatTime = (ms: number) => {
+  const seconds = Math.floor(ms / 1000);
+
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+};
+
+const newRun = (): Run => ({ timeMs: 0, kills: 0, shots: 0, blocks: 0 });
+
+// Best run is kept per browser; storage can be unavailable, so every access is guarded.
+const loadBest = (): Best => {
+  try {
+    const raw = localStorage.getItem(BEST_KEY);
+
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<Best>;
+
+      return { timeMs: Number(parsed.timeMs) || 0, kills: Number(parsed.kills) || 0 };
+    }
+  } catch {
+    // Storage unavailable: start without a best run.
+  }
+
+  return { timeMs: 0, kills: 0 };
+};
+
+const saveBest = (best: Best) => {
+  try {
+    localStorage.setItem(BEST_KEY, JSON.stringify(best));
+  } catch {
+    // Storage unavailable: the best run only lasts this session.
+  }
+};
+
+export const createGame = (app: Application) => {
+  const hud = new Text({
+    text: "",
+    style: { fill: 0xffffff, fontFamily: "monospace", fontSize: 14, lineHeight: 18 },
+  });
+  const banner = new Text({
+    text: "",
+    style: { fill: 0xff6666, fontFamily: "monospace", fontSize: 18, lineHeight: 24, align: "center" },
+  });
+  let run = newRun();
+  let last: Run | null = null;
+  const best = loadBest();
+  let bannerMs = 0;
+
+  hud.alpha = HUD_ALPHA;
+  banner.anchor.set(0.5, 0);
+  banner.visible = false;
+  app.stage.addChild(hud, banner);
+
+  const level = () => 1 + Math.floor(run.timeMs / 1000 / LEVEL_SECONDS);
+
+  const difficulty = (): Difficulty => {
+    const ramp = Math.min(run.timeMs / 1000 / RAMP_SECONDS, 1);
+
+    return {
+      maxEnemies: Math.min(START_ENEMIES + level() - 1, MAX_ENEMIES),
+      spawnDelayMs: [lerp(SPAWN_DELAY_MIN_MS, ramp), lerp(SPAWN_DELAY_MAX_MS, ramp)],
+      idleMs: [lerp(IDLE_MIN_MS, ramp), lerp(IDLE_MAX_MS, ramp)],
+      blinkMs: lerp(BLINK_MS, ramp),
+      stillMs: lerp(STILL_MS, ramp),
+      spin: lerp(SPIN, ramp),
+      projectileSpeed: lerp(PROJECTILE_SPEED, ramp),
+    };
+  };
+
+  const hudText = () => {
+    const accuracy = run.shots > 0 ? Math.round((run.kills / run.shots) * 100) : 0;
+    const lines = [
+      `Time   ${formatTime(run.timeMs)}   Level ${level()}`,
+      `Kills  ${run.kills}   Shots ${run.shots} (${accuracy}%)`,
+      `Blocks ${run.blocks}`,
+      `Best   ${formatTime(best.timeMs)} · ${best.kills} kills`,
+    ];
+
+    if (last) {
+      lines.push(`Last   ${formatTime(last.timeMs)} · ${last.kills} kills`);
+    }
+
+    return lines.join("\n");
+  };
+
+  const recordShot = () => {
+    run.shots += 1;
+  };
+
+  const recordKill = () => {
+    run.kills += 1;
+  };
+
+  const recordBlock = () => {
+    run.blocks += 1;
+  };
+
+  // The pivot was hit: the run ends, its stats are kept as "last", and a new run starts.
+  const endRun = () => {
+    last = run;
+    best.timeMs = Math.max(best.timeMs, run.timeMs);
+    best.kills = Math.max(best.kills, run.kills);
+    saveBest(best);
+    banner.text = `Hit! Run over\n${formatTime(run.timeMs)} · ${run.kills} kills`;
+    bannerMs = BANNER_MS;
+    run = newRun();
+  };
+
+  const update = (ticker: Ticker) => {
+    run.timeMs += ticker.deltaMS;
+    bannerMs = Math.max(bannerMs - ticker.deltaMS, 0);
+
+    const text = hudText();
+
+    // Only re-render the text when it changes (about once a second).
+    if (hud.text !== text) {
+      hud.text = text;
+    }
+
+    hud.position.set(HUD_MARGIN, HUD_MARGIN);
+    banner.position.set(app.screen.width / 2, app.screen.height * BANNER_TOP_RATIO);
+    banner.visible = bannerMs > 0;
+    banner.alpha = Math.min(bannerMs / BANNER_FADE_MS, 1);
+  };
+
+  app.ticker.add(update);
+
+  return { difficulty, recordShot, recordKill, recordBlock, endRun };
+};

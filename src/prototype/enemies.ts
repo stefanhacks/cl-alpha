@@ -2,35 +2,63 @@ import { Application, Graphics, Ticker } from "pixi.js";
 import type { ShieldSegment } from "./wall";
 
 const ZONE_SIZE_RATIO = 0.8;
-const ENEMY_COUNT = 3;
 const ENEMY_RADIUS_RATIO = 0.03;
 const ENEMY_HIT_PAD_RATIO = 0.03;
 const ENEMY_COLOR = 0xff4444;
-const ENEMY_SPIN = 0.15;
-const IDLE_MIN_MS = 2000;
-const IDLE_MAX_MS = 5000;
-const BLINK_MS = 600;
 const BLINK_STEP_MS = 100;
-const STILL_MS = 600;
-const RESPAWN_MIN_MS = 1000;
-const RESPAWN_MAX_MS = 3000;
-const PROJECTILE_SPEED = 0.8;
 const PROJECTILE_RADIUS_RATIO = 0.012;
 const PIVOT_RADIUS_RATIO = 0.025;
 const FLASH_MS = 250;
 const FLASH_COLOR = 0xffffff;
+const FIRST_SPAWN_MS = 1000;
+const SPAWN_SPACING_RAD = 0.35;
+const SPAWN_TRIES = 8;
+const FULL_TURN = Math.PI * 2;
 
-type Enemy = { angle: number; phase: "idle" | "blink" | "still"; timer: number; blinkClock: number; graphic: Graphics };
-type Projectile = { x: number; y: number; graphic: Graphics };
+export type Difficulty = {
+  maxEnemies: number;
+  spawnDelayMs: [number, number];
+  idleMs: [number, number];
+  blinkMs: number;
+  stillMs: number;
+  spin: number;
+  projectileSpeed: number;
+};
+
+type EnemyHooks = {
+  getDifficulty: () => Difficulty;
+  getShield: () => ShieldSegment[];
+  onShieldHit: () => void;
+  onKill: () => void;
+  onPivotHit: () => void;
+};
+
+type Enemy = {
+  angle: number;
+  spin: number;
+  phase: "idle" | "blink" | "still";
+  timer: number;
+  blinkClock: number;
+  graphic: Graphics;
+};
+type Projectile = { x: number; y: number; speed: number; graphic: Graphics };
 
 const random = (min: number, max: number) => min + Math.random() * (max - min);
 
-export const createEnemies = (app: Application, getShield: () => ShieldSegment[], onShieldHit: () => void) => {
+const angleGap = (a: number, b: number) => {
+  const d = (((a - b) % FULL_TURN) + FULL_TURN) % FULL_TURN;
+
+  return Math.min(d, FULL_TURN - d);
+};
+
+export const createEnemies = (app: Application, hooks: EnemyHooks) => {
   const enemies: Enemy[] = [];
   const projectiles: Projectile[] = [];
-  const respawns: number[] = [];
   const flash = new Graphics();
   let flashTimer = 0;
+  let spawnTimer = FIRST_SPAWN_MS;
+  // Infinity so a reset never counts as a level-up that spawns instantly.
+  let lastMaxEnemies = Number.POSITIVE_INFINITY;
 
   const geometry = () => {
     const shortSide = Math.min(app.screen.width, app.screen.height);
@@ -43,12 +71,36 @@ export const createEnemies = (app: Application, getShield: () => ShieldSegment[]
     };
   };
 
-  const rimPoint = (angle: number, g: ReturnType<typeof geometry>) => ({
+  type Geometry = ReturnType<typeof geometry>;
+
+  const rimPoint = (angle: number, g: Geometry) => ({
     x: g.x + g.radius * Math.cos(angle),
     y: g.y + g.radius * Math.sin(angle),
   });
 
-  const createEnemy = (angle: number): Enemy => {
+  // Tries a few random angles and keeps the one farthest from existing enemies, so they don't stack.
+  const pickSpawnAngle = () => {
+    let best = random(0, FULL_TURN);
+    let bestGap = -1;
+
+    for (let i = 0; i < SPAWN_TRIES; i++) {
+      const angle = random(0, FULL_TURN);
+      const gap = enemies.reduce((min, enemy) => Math.min(min, angleGap(angle, enemy.angle)), Math.PI);
+
+      if (gap > bestGap) {
+        best = angle;
+        bestGap = gap;
+      }
+
+      if (gap >= SPAWN_SPACING_RAD) {
+        break;
+      }
+    }
+
+    return best;
+  };
+
+  const createEnemy = (angle: number, d: Difficulty): Enemy => {
     const g = geometry();
     const graphic = new Graphics().circle(0, 0, g.shortSide * ENEMY_RADIUS_RATIO).fill(ENEMY_COLOR);
     const start = rimPoint(angle, g);
@@ -57,27 +109,34 @@ export const createEnemies = (app: Application, getShield: () => ShieldSegment[]
     graphic.position.set(start.x, start.y);
     app.stage.addChild(graphic);
 
-    return { angle, phase: "idle", timer: random(IDLE_MIN_MS, IDLE_MAX_MS), blinkClock: 0, graphic };
+    return {
+      angle,
+      spin: d.spin * (Math.random() < 0.5 ? -1 : 1),
+      phase: "idle",
+      timer: random(...d.idleMs),
+      blinkClock: 0,
+      graphic,
+    };
   };
 
-  const shoot = (enemy: Enemy, g: ReturnType<typeof geometry>) => {
+  const shoot = (enemy: Enemy, g: Geometry, d: Difficulty) => {
     const from = rimPoint(enemy.angle, g);
     const graphic = new Graphics().circle(0, 0, g.shortSide * PROJECTILE_RADIUS_RATIO).fill(ENEMY_COLOR);
 
     graphic.position.set(from.x, from.y);
     app.stage.addChild(graphic);
-    projectiles.push({ x: from.x, y: from.y, graphic });
+    projectiles.push({ x: from.x, y: from.y, speed: d.projectileSpeed, graphic });
   };
 
-  const updateEnemy = (enemy: Enemy, dtMs: number, g: ReturnType<typeof geometry>) => {
+  const updateEnemy = (enemy: Enemy, dtMs: number, g: Geometry, d: Difficulty) => {
     enemy.timer -= dtMs;
 
     if (enemy.phase === "idle") {
-      enemy.angle += ENEMY_SPIN * (dtMs / 1000);
+      enemy.angle += enemy.spin * (dtMs / 1000);
 
       if (enemy.timer <= 0) {
         enemy.phase = "blink";
-        enemy.timer = BLINK_MS;
+        enemy.timer = d.blinkMs;
         enemy.blinkClock = 0;
       }
     } else if (enemy.phase === "blink") {
@@ -86,13 +145,13 @@ export const createEnemies = (app: Application, getShield: () => ShieldSegment[]
 
       if (enemy.timer <= 0) {
         enemy.phase = "still";
-        enemy.timer = STILL_MS;
+        enemy.timer = d.stillMs;
         enemy.graphic.visible = true;
       }
     } else if (enemy.timer <= 0) {
-      shoot(enemy, g);
+      shoot(enemy, g, d);
       enemy.phase = "idle";
-      enemy.timer = random(IDLE_MIN_MS, IDLE_MAX_MS);
+      enemy.timer = random(...d.idleMs);
     }
 
     const position = rimPoint(enemy.angle, g);
@@ -110,8 +169,9 @@ export const createEnemies = (app: Application, getShield: () => ShieldSegment[]
       return Math.abs(across) <= s.halfThick + projectileRadius && Math.abs(along) <= s.halfLen + projectileRadius;
     });
 
-  const updateProjectiles = (dtSec: number, g: ReturnType<typeof geometry>) => {
-    const segments = getShield();
+  // Moves projectiles; returns true if one reached the pivot.
+  const updateProjectiles = (dtSec: number, g: Geometry) => {
+    const segments = hooks.getShield();
     const projectileRadius = g.shortSide * PROJECTILE_RADIUS_RATIO;
     const pivotRadius = g.shortSide * PIVOT_RADIUS_RATIO;
 
@@ -120,26 +180,32 @@ export const createEnemies = (app: Application, getShield: () => ShieldSegment[]
       const dx = g.x - p.x;
       const dy = g.y - p.y;
       const distance = Math.hypot(dx, dy);
-      const step = Math.min(PROJECTILE_SPEED * g.radius * dtSec, distance);
+      const step = Math.min(p.speed * g.radius * dtSec, distance);
 
       p.x += (dx / distance) * step;
       p.y += (dy / distance) * step;
       p.graphic.position.set(p.x, p.y);
 
-      const blocked = inShield(p.x, p.y, segments, projectileRadius);
-      const hitPivot = Math.hypot(g.x - p.x, g.y - p.y) <= pivotRadius + projectileRadius;
-
-      if (blocked || hitPivot) {
-        if (blocked) {
-          onShieldHit();
-        } else {
-          flashTimer = FLASH_MS;
-        }
-
+      if (inShield(p.x, p.y, segments, projectileRadius)) {
         p.graphic.destroy();
         projectiles.splice(i, 1);
+        hooks.onShieldHit();
+      } else if (Math.hypot(g.x - p.x, g.y - p.y) <= pivotRadius + projectileRadius) {
+        return true;
       }
     }
+
+    return false;
+  };
+
+  // Clears every enemy and projectile and restarts the spawn timer.
+  const reset = () => {
+    enemies.forEach((enemy) => enemy.graphic.destroy());
+    projectiles.forEach((p) => p.graphic.destroy());
+    enemies.length = 0;
+    projectiles.length = 0;
+    spawnTimer = FIRST_SPAWN_MS;
+    lastMaxEnemies = Number.POSITIVE_INFINITY;
   };
 
   // Kills at most one enemy per call and reports whether it did.
@@ -154,7 +220,7 @@ export const createEnemies = (app: Application, getShield: () => ShieldSegment[]
       if (Math.hypot(x - position.x, y - position.y) <= hitRadius) {
         enemy.graphic.destroy();
         enemies.splice(i, 1);
-        respawns.push(random(RESPAWN_MIN_MS, RESPAWN_MAX_MS));
+        hooks.onKill();
 
         return true;
       }
@@ -163,20 +229,39 @@ export const createEnemies = (app: Application, getShield: () => ShieldSegment[]
     return false;
   };
 
+  const updateSpawning = (dtMs: number, d: Difficulty) => {
+    // A new enemy slot opening up (level-up) brings an enemy in right away.
+    if (d.maxEnemies > lastMaxEnemies) {
+      spawnTimer = Math.min(spawnTimer, 0);
+    }
+
+    lastMaxEnemies = d.maxEnemies;
+
+    if (enemies.length >= d.maxEnemies) {
+      return;
+    }
+
+    spawnTimer -= dtMs;
+
+    if (spawnTimer <= 0) {
+      enemies.push(createEnemy(pickSpawnAngle(), d));
+      spawnTimer = random(...d.spawnDelayMs);
+    }
+  };
+
   const update = (ticker: Ticker) => {
     const dtMs = ticker.deltaMS;
     const g = geometry();
+    const d = hooks.getDifficulty();
 
-    enemies.forEach((enemy) => updateEnemy(enemy, dtMs, g));
-    updateProjectiles(dtMs / 1000, g);
+    enemies.forEach((enemy) => updateEnemy(enemy, dtMs, g, d));
 
-    for (let i = respawns.length - 1; i >= 0; i--) {
-      respawns[i] -= dtMs;
-
-      if (respawns[i] <= 0) {
-        respawns.splice(i, 1);
-        enemies.push(createEnemy(random(0, Math.PI * 2)));
-      }
+    if (updateProjectiles(dtMs / 1000, g)) {
+      reset();
+      flashTimer = FLASH_MS;
+      hooks.onPivotHit();
+    } else {
+      updateSpawning(dtMs, d);
     }
 
     flash.position.set(g.x, g.y);
@@ -188,12 +273,7 @@ export const createEnemies = (app: Application, getShield: () => ShieldSegment[]
   flash.circle(0, 0, geometry().shortSide * PIVOT_RADIUS_RATIO * 2).fill(FLASH_COLOR);
   flash.visible = false;
   app.stage.addChild(flash);
-
-  for (let i = 0; i < ENEMY_COUNT; i++) {
-    enemies.push(createEnemy(random(0, Math.PI * 2)));
-  }
-
   app.ticker.add(update);
 
-  return { hitAt };
+  return { hitAt, reset };
 };

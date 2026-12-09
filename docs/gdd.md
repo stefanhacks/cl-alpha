@@ -38,7 +38,7 @@ Three to five short statements that every feature is checked against. TBD.
 
 - **Moment to moment:** the player presses near the pivot and drags outward. While the drag is held, a shield grows toward the drag and a bow is drawn on the opposite side, with a red mark on the rim showing where the arrow will land. Releasing after pulling at least halfway to the rim fires an arrow through the pivot toward that mark. Releasing also drops the shield.
 - **The tension this creates:** the same pull that grows the shield also arms the bow. Holding protects the pivot; releasing attacks but leaves it open.
-- **Session loop** (one sitting, from start to end): TBD. There is no score, win or lose condition yet.
+- **Session loop** (one sitting, from start to end): survive as long as possible while enemies get more numerous and aggressive. One projectile reaching the pivot ends the run; the next run starts immediately. See section 6.
 - **Long-term loop** (why the player comes back): TBD
 - **Typical session length:** TBD
 
@@ -89,12 +89,15 @@ Implemented in `src/prototype/wall.ts`. Shown behind `SHOW_WALL_PROTOTYPE`.
 
 Implemented in `src/prototype/enemies.ts`. Always on.
 
-- **Placement:** on the rim of the touch zone (decided: they stay on the rim, not the screen edge). Three at a time, each spawning at a random angle.
-- **Movement:** while idle, every enemy circles the rim in the same direction at 0.15 rad/s.
-- **Behavior cycle:** idle for a random 2–5 s, blink for 0.6 s, stand still for 0.6 s, fire one projectile at the pivot, then idle again.
-- **Projectile:** flies straight at the pivot at 0.8 zone radii per second (about 1.25 s from the rim). It keeps flying if its enemy dies.
-- **Death:** an enemy hit by an arrow vanishes. A replacement spawns 1–3 s later at a random angle.
-- **Reaching the pivot:** the projectile is removed and the pivot flashes white for 250 ms. Nothing else happens yet.
+How many enemies there are and how fast they act comes from the difficulty curve in section 6; the values below are the start → max of that curve.
+
+- **Placement:** on the rim of the touch zone (decided: they stay on the rim, not the screen edge). A new enemy spawns at a random angle, picked to keep its distance (about 20°) from the others where possible.
+- **Spawning:** while there are fewer enemies than the current cap, one spawns every 1.5–3.5 s → 0.4–1.2 s. The first enemy of a run comes after 1 s, and a newly opened slot (level-up) is filled right away.
+- **Movement:** while idle, each enemy circles the rim in its own random direction, at 0.15 → 0.35 rad/s.
+- **Behavior cycle:** idle for a random 2.5–5 s → 0.8–2 s, blink for 0.6 → 0.4 s, stand still for 0.6 → 0.3 s, fire one projectile at the pivot, then idle again.
+- **Projectile:** flies straight at the pivot at 0.6 → 1.1 zone radii per second (about 1.6 s → 0.9 s from the rim). Its speed is fixed when it is fired. It keeps flying if its enemy dies.
+- **Death:** an enemy hit by an arrow vanishes and frees its slot.
+- **Reaching the pivot:** ends the run (section 6). Every enemy and projectile is cleared and the pivot flashes white for 250 ms.
 
 ### 5.5 Interactions
 
@@ -105,8 +108,13 @@ Implemented in `src/prototype/enemies.ts`. Always on.
 
 ## 6. Progression and difficulty
 
-- **Failure state (intended, not built):** the player loses when the pivot has been hit enough times. Not a concern for now; today a hit only flashes the pivot.
-- **Scoring, levels, unlocks, difficulty curve:** TBD. Enemy count, timings and speeds are fixed.
+Implemented in `src/prototype/game.ts`.
+
+- **Failure state:** one projectile reaching the pivot ends the run. Everything resets (enemies, projectiles, shield, timer, stats) and a new run starts right away, with a short "Hit! Run over" banner showing the run's time and kills.
+- **Levels:** a new level every 20 s. Each level adds one enemy slot: 2 enemies at level 1, up to 8 at level 7 (2:00).
+- **Difficulty curve:** every timing and speed in 5.4 moves linearly from its start to its max value over the first 150 s (2:30), then holds.
+- **Score:** survival time and kills. Both are tracked per run, and the best of each is kept (see section 10).
+- **Unlocks, scoring beyond that, win condition:** TBD.
 
 ## 7. Content
 
@@ -122,28 +130,33 @@ Music, sound effects, feedback cues. TBD. The prototype has no audio.
 
 ## 10. UI and UX
 
-- **In game:** the aim mark on the rim and the shield's opacity are the only gameplay feedback. The bottom-right coordinate label is debug output.
-- **Screens and flow** (title, game, pause, results), HUD, onboarding and tutorial: TBD.
+- **In game:** the aim mark on the rim and the shield's opacity are the gameplay feedback. The bottom-right coordinate label is debug output.
+- **HUD** (top left, prototype text): run time and level; kills and shots with accuracy (kills / shots); shield blocks; best time and best kills; the last run's time and kills.
+- **Best run:** the best time and best kills are tracked separately and saved in the browser (`localStorage`), so they survive a reload on the same device.
+- **Run over:** a red banner near the top for 2.5 s with the finished run's time and kills.
+- **Screens and flow** (title, pause, results), onboarding and tutorial: TBD. There is no title or pause; the game starts on load.
 
 ## 11. Technical notes
 
 - **Prototype status:** `src/prototype/` is written to test the feel, not as final architecture.
-- **Feature flags** in `src/main.ts`: `SHOW_BOW_PROTOTYPE`, `SHOW_WALL_PROTOTYPE`. Enemies have no flag.
+- **Feature flags** in `src/main.ts`: `SHOW_BOW_PROTOTYPE`, `SHOW_WALL_PROTOTYPE`. Enemies and the game loop have no flag.
+- **Tuning:** the difficulty curve's start and max values are constants at the top of `src/prototype/game.ts`.
 - **Duplicated sizes:** `enemies.ts` repeats the zone size (80%) and pivot size (5%) instead of reading them from the controller. Changing either in the controller means changing it there too.
 - **Resize:** enemies and projectiles are sized when they're created, so they don't rescale on rotation or resize until they respawn.
 - **Performance budget, save data, offline support, accessibility:** TBD.
 
 ## 12. Scope and milestones
 
-- **Stage:** prototype, playable. Controller, bow and arrow, shield and enemies are in.
+- **Stage:** prototype, playable. Controller, bow and arrow, shield, enemies, difficulty ramp, lose condition and a stats HUD are in.
 - **First playable:** TBD
-- **Out of scope for now:** lose condition, scoring, art, audio.
+- **Out of scope for now:** art, audio, menus.
 
 ## 13. Open questions
 
 Decisions still waiting on the owner. Add them here as they come up.
 
-- **Spawning:** fixed at three enemies with a 1–3 s respawn. How should enemy count and pacing change over time?
+- **Difficulty numbers:** the curve in section 6 is a first guess. Does a run feel right at the start, around 1:00 and past 2:30?
+- **Lives:** the run ends on the first hit. Keep it, or allow a few hits before losing?
 
 ### Deferred
 
@@ -151,4 +164,3 @@ Known, but deliberately not being worked on now.
 
 - **Hold time and drag speed:** nothing uses them. Not a concern for now.
 - **Aiming width:** an arrow only hits the enemy at its landing point. Not being tuned now.
-- **Lose condition:** pivot hit enough times (see section 6). How many hits, and what happens after, comes later.
