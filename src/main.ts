@@ -54,6 +54,12 @@ const enemies = createEnemies(app, {
   onKill: () => {
     game.recordKill();
   },
+  onBossHit: () => {
+    game.recordBossHit();
+  },
+  onBossKill: () => {
+    game.recordBossKill();
+  },
   // One hit to the pivot ends the run; enemies have already cleared themselves.
   onPivotHit: () => {
     wall?.reset();
@@ -62,4 +68,4 @@ const enemies = createEnemies(app, {
 });
 
 // Created last so the HUD draws on top of everything.
-const game = createGame(app);
+const game = createGame(app, () => enemies.bossStatus());

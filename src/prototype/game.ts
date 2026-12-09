@@ -1,5 +1,5 @@
 import { Application, Text, Ticker } from "pixi.js";
-import type { Difficulty } from "./enemies";
+import type { BossStatus, Difficulty } from "./enemies";
 
 // Difficulty ramps from the first to the last value over RAMP_SECONDS, then holds.
 const RAMP_SECONDS = 75;
@@ -27,7 +27,7 @@ const BANNER_FADE_MS = 500;
 const BANNER_TOP_RATIO = 0.12;
 const BEST_KEY = "cl-alpha-best";
 
-type Run = { timeMs: number; kills: number; shots: number; blocks: number };
+type Run = { timeMs: number; kills: number; bosses: number; bossHits: number; shots: number; blocks: number };
 type Best = { timeMs: number; kills: number };
 
 const lerp = ([from, to]: [number, number], t: number) => from + (to - from) * t;
@@ -38,7 +38,7 @@ const formatTime = (ms: number) => {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 };
 
-const newRun = (): Run => ({ timeMs: 0, kills: 0, shots: 0, blocks: 0 });
+const newRun = (): Run => ({ timeMs: 0, kills: 0, bosses: 0, bossHits: 0, shots: 0, blocks: 0 });
 
 // Best run is kept per browser; storage can be unavailable, so every access is guarded.
 const loadBest = (): Best => {
@@ -65,7 +65,7 @@ const saveBest = (best: Best) => {
   }
 };
 
-export const createGame = (app: Application) => {
+export const createGame = (app: Application, getBossStatus: () => BossStatus) => {
   const hud = new Text({
     text: "",
     style: { fill: 0xffffff, fontFamily: "monospace", fontSize: 14, lineHeight: 18 },
@@ -103,11 +103,19 @@ export const createGame = (app: Application) => {
   };
 
   const hudText = () => {
-    const accuracy = run.shots > 0 ? Math.round((run.kills / run.shots) * 100) : 0;
+    // Accuracy counts every shot that did damage: kills plus hits on a vulnerable boss.
+    const accuracy = run.shots > 0 ? Math.round(((run.kills + run.bossHits) / run.shots) * 100) : 0;
+    const boss = getBossStatus();
+    const bossLine = {
+      normal: `Boss in ${formatTime(boss.bossInMs + 999)}`,
+      clearing: "Boss incoming!",
+      boss: boss.bossHp > 0 ? `BOSS   HP ${boss.bossHp}/${boss.bossMaxHp}` : "Clear the minions",
+    }[boss.mode];
     const lines = [
       `Time   ${formatTime(run.timeMs)}   Level ${level()}`,
-      `Kills  ${run.kills}   Shots ${run.shots} (${accuracy}%)`,
+      `Kills  ${run.kills}   Bosses ${run.bosses}   Shots ${run.shots} (${accuracy}%)`,
       `Blocks ${run.blocks}`,
+      bossLine,
       `Best   ${formatTime(best.timeMs)} · ${best.kills} kills`,
     ];
 
@@ -128,6 +136,14 @@ export const createGame = (app: Application) => {
 
   const recordBlock = () => {
     run.blocks += 1;
+  };
+
+  const recordBossHit = () => {
+    run.bossHits += 1;
+  };
+
+  const recordBossKill = () => {
+    run.bosses += 1;
   };
 
   // The pivot was hit: the run ends, its stats are kept as "last", and a new run starts.
@@ -160,5 +176,5 @@ export const createGame = (app: Application) => {
 
   app.ticker.add(update);
 
-  return { difficulty, recordShot, recordKill, recordBlock, endRun };
+  return { difficulty, recordShot, recordKill, recordBlock, recordBossHit, recordBossKill, endRun };
 };
