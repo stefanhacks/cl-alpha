@@ -2,19 +2,23 @@ import { Application, Text, Ticker } from "pixi.js";
 import type { Difficulty } from "./enemies";
 
 // Difficulty ramps from the first to the last value over RAMP_SECONDS, then holds.
-const RAMP_SECONDS = 30;
+const RAMP_SECONDS = 75;
 // A new level, and one more enemy slot, every LEVEL_SECONDS.
-const LEVEL_SECONDS = 5;
-const START_ENEMIES = 3;
+const LEVEL_SECONDS = 10;
+const START_ENEMIES = 2;
 const MAX_ENEMIES = 8;
-const SPAWN_DELAY_MIN_MS: [number, number] = [1000, 300];
-const SPAWN_DELAY_MAX_MS: [number, number] = [2000, 800];
-const IDLE_MIN_MS: [number, number] = [1500, 400];
-const IDLE_MAX_MS: [number, number] = [3000, 900];
-const BLINK_MS: [number, number] = [500, 300];
-const STILL_MS: [number, number] = [400, 200];
-const SPIN: [number, number] = [0.2, 0.5];
-const PROJECTILE_SPEED: [number, number] = [0.8, 1.4];
+const SPAWN_DELAY_MIN_MS: [number, number] = [1500, 400];
+const SPAWN_DELAY_MAX_MS: [number, number] = [3500, 1200];
+const IDLE_MIN_MS: [number, number] = [2500, 500];
+const IDLE_MAX_MS: [number, number] = [5000, 1200];
+const BLINK_MS: [number, number] = [600, 400];
+const STILL_MS: [number, number] = [600, 300];
+const SPIN: [number, number] = [0.15, 0.35];
+const PROJECTILE_SPEED: [number, number] = [0.6, 1.1];
+// Chance that a new enemy is armored (yellow), and how many armored ones may be on screen at once.
+const ARMORED_CHANCE: [number, number] = [0.15, 0.3];
+const ARMORED_MAX_EARLY = 1;
+const ARMORED_MAX_PEAK = 2;
 
 const HUD_MARGIN = 8;
 const HUD_ALPHA = 0.85;
@@ -93,6 +97,8 @@ export const createGame = (app: Application) => {
       stillMs: lerp(STILL_MS, ramp),
       spin: lerp(SPIN, ramp),
       projectileSpeed: lerp(PROJECTILE_SPEED, ramp),
+      armoredChance: lerp(ARMORED_CHANCE, ramp),
+      maxArmored: ramp >= 1 ? ARMORED_MAX_PEAK : ARMORED_MAX_EARLY,
     };
   };
 

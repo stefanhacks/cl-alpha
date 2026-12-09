@@ -5,6 +5,7 @@ const ZONE_SIZE_RATIO = 0.8;
 const ENEMY_RADIUS_RATIO = 0.03;
 const ENEMY_HIT_PAD_RATIO = 0.03;
 const ENEMY_COLOR = 0xff4444;
+const ARMORED_COLOR = 0xffd84a;
 const BLINK_STEP_MS = 100;
 const PROJECTILE_RADIUS_RATIO = 0.012;
 const PIVOT_RADIUS_RATIO = 0.025;
@@ -23,6 +24,8 @@ export type Difficulty = {
   stillMs: number;
   spin: number;
   projectileSpeed: number;
+  armoredChance: number;
+  maxArmored: number;
 };
 
 type EnemyHooks = {
@@ -33,7 +36,10 @@ type EnemyHooks = {
   onPivotHit: () => void;
 };
 
+// Armored enemies are yellow and can't be killed until they fire; then they turn red for good.
 type Enemy = {
+  armored: boolean;
+  radius: number;
   angle: number;
   spin: number;
   phase: "idle" | "blink" | "still";
@@ -102,7 +108,10 @@ export const createEnemies = (app: Application, hooks: EnemyHooks) => {
 
   const createEnemy = (angle: number, d: Difficulty): Enemy => {
     const g = geometry();
-    const graphic = new Graphics().circle(0, 0, g.shortSide * ENEMY_RADIUS_RATIO).fill(ENEMY_COLOR);
+    const armoredOnScreen = enemies.filter((enemy) => enemy.armored).length;
+    const armored = armoredOnScreen < d.maxArmored && Math.random() < d.armoredChance;
+    const radius = g.shortSide * ENEMY_RADIUS_RATIO;
+    const graphic = new Graphics().circle(0, 0, radius).fill(armored ? ARMORED_COLOR : ENEMY_COLOR);
     const start = rimPoint(angle, g);
 
     // Place it on the rim before it's added, so it never shows up at the default position.
@@ -110,6 +119,8 @@ export const createEnemies = (app: Application, hooks: EnemyHooks) => {
     app.stage.addChild(graphic);
 
     return {
+      armored,
+      radius,
       angle,
       spin: d.spin * (Math.random() < 0.5 ? -1 : 1),
       phase: "idle",
@@ -150,6 +161,11 @@ export const createEnemies = (app: Application, hooks: EnemyHooks) => {
       }
     } else if (enemy.timer <= 0) {
       shoot(enemy, g, d);
+
+      if (enemy.armored) {
+        enemy.armored = false;
+        enemy.graphic.clear().circle(0, 0, enemy.radius).fill(ENEMY_COLOR);
+      }
       enemy.phase = "idle";
       enemy.timer = random(...d.idleMs);
     }
@@ -208,7 +224,7 @@ export const createEnemies = (app: Application, hooks: EnemyHooks) => {
     lastMaxEnemies = Number.POSITIVE_INFINITY;
   };
 
-  // Kills at most one enemy per call and reports whether it did.
+  // Reports whether the arrow hit an enemy (the arrow then stops). Kills at most one, and never an armored one.
   const hitAt = (x: number, y: number) => {
     const g = geometry();
     const hitRadius = g.shortSide * (ENEMY_RADIUS_RATIO + ENEMY_HIT_PAD_RATIO);
@@ -218,6 +234,10 @@ export const createEnemies = (app: Application, hooks: EnemyHooks) => {
       const position = rimPoint(enemy.angle, g);
 
       if (Math.hypot(x - position.x, y - position.y) <= hitRadius) {
+        if (enemy.armored) {
+          return true;
+        }
+
         enemy.graphic.destroy();
         enemies.splice(i, 1);
         hooks.onKill();
