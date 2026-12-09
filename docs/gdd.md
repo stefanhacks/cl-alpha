@@ -67,10 +67,10 @@ Implemented in `src/prototype/bow.ts` and `src/prototype/arrow.ts`. Shown behind
 
 - **Bow:** a 120° arc halfway between the pivot and the rim, always opposite the drag, rotating with it. Drawn at 50% opacity.
 - **Strings:** two lines from the bow's ends to the drag point, at 40% opacity.
-- **Aim mark:** a short red line crossing the rim, radial to it, at the arrow's landing point. Shown for the whole drag, including pulls too short to fire.
+- **Aim mark:** a short red line crossing the rim, radial to it, at the arrow's landing point. Shown for the whole drag, including pulls too short to fire (decided: keep it that way).
 - **Firing:** on release, if the pull reached at least half the zone radius (`ARROW_PULL_RATIO = 0.5`).
 - **Flight:** the arrow starts at the release point, crosses the pivot and flies to the rim on the bow's side, in 469 ms (`FLIGHT_MS`). It is removed when it arrives.
-- **Hits:** the arrow only checks for enemies after it has passed the pivot, so an enemy under the finger is safe. On the first hit it kills that one enemy and is destroyed.
+- **Hits:** the arrow only checks for enemies after it has passed the pivot, so an enemy under the finger is safe. On the first hit it kills that one enemy and is destroyed (decided: it does not pass through).
 - **Aiming:** enemies live on the rim and the arrow ends on the rim, so in practice an arrow hits only the enemy at its landing point. The hit radius is 6% of the shorter side (enemy radius plus padding).
 - **Side effect:** firing an arrow restores the shield (see 5.3).
 
@@ -83,13 +83,13 @@ Implemented in `src/prototype/wall.ts`. Shown behind `SHOW_WALL_PROTOTYPE`.
 - **Lifetime:** exists only while the drag is held. It disappears on release.
 - **Blocking:** it blocks enemy projectiles. It does not block the player's arrows.
 - **Damage:** each blocked projectile is one hit. Opacity drops to 1 − hits/3, and after 3 hits the shield breaks and disappears.
-- **Recovery:** a broken shield stays down, across drags, until the player fires an arrow. Firing also clears any damage on a shield that wasn't broken.
+- **Recovery:** a broken shield stays down, across drags, until the player fires an arrow. Every shot restores it fully, so damage does not carry over between shots (decided). Within one hold it keeps fading with each hit.
 
 ### 5.4 Enemies and projectiles
 
 Implemented in `src/prototype/enemies.ts`. Always on.
 
-- **Placement:** on the rim of the touch zone (not the screen edge). Three at a time, each spawning at a random angle.
+- **Placement:** on the rim of the touch zone (decided: they stay on the rim, not the screen edge). Three at a time, each spawning at a random angle.
 - **Movement:** while idle, every enemy circles the rim in the same direction at 0.15 rad/s.
 - **Behavior cycle:** idle for a random 2–5 s, blink for 0.6 s, stand still for 0.6 s, fire one projectile at the pivot, then idle again.
 - **Projectile:** flies straight at the pivot at 0.8 zone radii per second (about 1.25 s from the rim). It keeps flying if its enemy dies.
@@ -105,7 +105,7 @@ Implemented in `src/prototype/enemies.ts`. Always on.
 
 ## 6. Progression and difficulty
 
-- **Failure state:** a projectile reaching the pivot is meant to be bad. For now it only flashes; there is no health or lose condition.
+- **Failure state (intended, not built):** the player loses when the pivot has been hit enough times. Not a concern for now; today a hit only flashes the pivot.
 - **Scoring, levels, unlocks, difficulty curve:** TBD. Enemy count, timings and speeds are fixed.
 
 ## 7. Content
@@ -143,11 +143,12 @@ Music, sound effects, feedback cues. TBD. The prototype has no audio.
 
 Decisions still waiting on the owner. Add them here as they come up.
 
-- **Hold time and speed:** section 4 originally listed hold time as recorded per drag. Nothing uses hold time or drag speed yet. Do either of them matter?
-- **Enemy placement:** enemies sit on the touch-zone rim. The original description said the edges of the screen. Is the rim right?
-- **Aiming width:** an arrow only hits the enemy at its landing point. Is that the intended skill, or should arrows hit a wider area?
-- **Arrow on hit:** the arrow stops at the first enemy. Should it pass through instead?
-- **Shield recovery:** firing restores the shield fully, even if it wasn't broken. Should damage carry over between shots?
-- **Aim mark before the threshold:** it shows even when the pull is too short to fire. Should it only appear once a shot is armed?
-- **Lose condition and health:** what happens when projectiles reach the pivot?
-- **Spawning:** fixed at three enemies with instant respawn. How should enemy count and pacing change over time?
+- **Spawning:** fixed at three enemies with a 1–3 s respawn. How should enemy count and pacing change over time?
+
+### Deferred
+
+Known, but deliberately not being worked on now.
+
+- **Hold time and drag speed:** nothing uses them. Not a concern for now.
+- **Aiming width:** an arrow only hits the enemy at its landing point. Not being tuned now.
+- **Lose condition:** pivot hit enough times (see section 6). How many hits, and what happens after, comes later.
