@@ -1,25 +1,33 @@
 import { Application, Graphics } from "pixi.js";
+import { createArrowShot } from "./arrow";
 
 const BOW_SPAN_DEG = 120;
 const BOW_DISTANCE_RATIO = 0.5;
+const ARROW_PULL_RATIO = 0.5;
 const BOW_COLOR = 0xc8a165;
 const STRING_COLOR = 0xffffff;
 const BOW_WIDTH = 6;
 const STRING_WIDTH = 2;
 const MIN_PULL = 1;
 
+type Point = { x: number; y: number };
+type DragState = { pullLength: number; pivot: Point; radius: number; angle: number };
+
 export const createBow = (app: Application) => {
   const bow = new Graphics();
+  const shooter = createArrowShot(app);
   const halfSpan = (BOW_SPAN_DEG * Math.PI) / 360;
   let lastAngle = 0;
+  let lastDrag: DragState | null = null;
 
   app.stage.addChild(bow);
 
-  const draw = (touch: { x: number; y: number }, pivot: { x: number; y: number }, radius: number) => {
+  const draw = (touch: Point, pivot: Point, radius: number) => {
     const pullX = touch.x - pivot.x;
     const pullY = touch.y - pivot.y;
+    const pullLength = Math.hypot(pullX, pullY);
 
-    if (Math.hypot(pullX, pullY) >= MIN_PULL) {
+    if (pullLength >= MIN_PULL) {
       // The bow sits opposite the drag, so its center angle is the pull direction plus half a turn.
       lastAngle = Math.atan2(pullY, pullX) + Math.PI;
     }
@@ -42,10 +50,23 @@ export const createBow = (app: Application) => {
       .lineTo(touch.x, touch.y)
       .stroke({ width: STRING_WIDTH, color: STRING_COLOR });
     bow.visible = true;
+
+    lastDrag = { pullLength, pivot: { x: pivot.x, y: pivot.y }, radius, angle: lastAngle };
   };
 
   const hide = () => {
     bow.visible = false;
+
+    if (lastDrag && lastDrag.pullLength >= lastDrag.radius * ARROW_PULL_RATIO) {
+      const { pivot, radius, angle } = lastDrag;
+      const bowRadius = radius * BOW_DISTANCE_RATIO;
+      const from = { x: pivot.x + bowRadius * Math.cos(angle), y: pivot.y + bowRadius * Math.sin(angle) };
+      const to = { x: pivot.x + radius * Math.cos(angle + Math.PI), y: pivot.y + radius * Math.sin(angle + Math.PI) };
+
+      shooter.fire(from, to);
+    }
+
+    lastDrag = null;
   };
 
   bow.visible = false;
