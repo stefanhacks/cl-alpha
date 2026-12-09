@@ -3,6 +3,9 @@ import { Application, FederatedPointerEvent, Graphics, Text } from "pixi.js";
 
 const PIVOT_SIZE_RATIO = 0.05;
 const PIVOT_COLOR = 0x00ff00;
+const ZONE_SIZE_RATIO = 0.8;
+const ZONE_COLOR = 0xffffff;
+const ZONE_ALPHA = 0.25;
 const TOUCH_SIZE_RATIO = 0.08;
 const TOUCH_COLOR = 0xffffff;
 const TARGET_COLOR = 0xff6666;
@@ -21,6 +24,7 @@ await app.init({
 
 document.body.appendChild(app.canvas);
 
+const zone = new Graphics();
 const pivot = new Graphics();
 const touch = new Graphics();
 const target = new Graphics();
@@ -38,12 +42,15 @@ guide.alpha = TOUCH_ALPHA;
 guide.visible = false;
 label.anchor.set(1, 1);
 
-app.stage.addChild(pivot, guide, target, touch, label);
+app.stage.addChild(zone, pivot, guide, target, touch, label);
 
 const layout = (width: number, height: number) => {
   const shortSide = Math.min(width, height);
   const touchRadius = (shortSide * TOUCH_SIZE_RATIO) / 2;
 
+  zone.clear().circle(0, 0, (shortSide * ZONE_SIZE_RATIO) / 2).stroke({ width: 2, color: ZONE_COLOR });
+  zone.alpha = ZONE_ALPHA;
+  zone.position.set(width / 2, height / 2);
   pivot.clear().circle(0, 0, (shortSide * PIVOT_SIZE_RATIO) / 2).fill(PIVOT_COLOR);
   pivot.position.set(width / 2, height / 2);
   touch.clear().circle(0, 0, touchRadius).fill(TOUCH_COLOR);
