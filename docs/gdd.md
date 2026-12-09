@@ -92,10 +92,10 @@ Implemented in `src/prototype/enemies.ts`. Always on.
 How many enemies there are and how fast they act comes from the difficulty curve in section 6; the values below are the start → max of that curve.
 
 - **Placement:** on the rim of the touch zone (decided: they stay on the rim, not the screen edge). A new enemy spawns at a random angle, picked to keep its distance (about 20°) from the others where possible.
-- **Spawning:** while there are fewer enemies than the current cap, one spawns every 1.5–3.5 s → 0.4–1.2 s. The first enemy of a run comes after 1 s, and a newly opened slot (level-up) is filled right away.
-- **Movement:** while idle, each enemy circles the rim in its own random direction, at 0.15 → 0.35 rad/s.
-- **Behavior cycle:** idle for a random 2.5–5 s → 0.5–1.2 s, blink for 0.6 → 0.4 s, stand still for 0.6 → 0.3 s, fire one projectile at the pivot, then idle again.
-- **Projectile:** flies straight at the pivot at 0.6 → 1.1 zone radii per second (about 1.6 s → 0.9 s from the rim). Its speed is fixed when it is fired. It keeps flying if its enemy dies.
+- **Spawning:** while there are fewer enemies than the current cap, one spawns every 1–2 s → 0.3–0.8 s. The first enemy of a run comes after 1 s, and a newly opened slot (level-up) is filled right away.
+- **Movement:** while idle, each enemy circles the rim in its own random direction, at 0.2 → 0.5 rad/s.
+- **Behavior cycle:** idle for a random 1.5–3 s → 0.4–0.9 s, blink for 0.5 → 0.3 s, stand still for 0.4 → 0.2 s, fire one projectile at the pivot, then idle again.
+- **Projectile:** flies straight at the pivot at 0.8 → 1.4 zone radii per second (about 1.2 s → 0.7 s from the rim). Its speed is fixed when it is fired. It keeps flying if its enemy dies.
 - **Death:** an enemy hit by an arrow vanishes and frees its slot.
 - **Reaching the pivot:** ends the run (section 6). Every enemy and projectile is cleared and the pivot flashes white for 250 ms.
 
@@ -111,8 +111,8 @@ How many enemies there are and how fast they act comes from the difficulty curve
 Implemented in `src/prototype/game.ts`.
 
 - **Failure state:** one projectile reaching the pivot ends the run. Everything resets (enemies, projectiles, shield, timer, stats) and a new run starts right away, with a short "Hit! Run over" banner showing the run's time and kills.
-- **Levels:** a new level every 10 s. Each level adds one enemy slot: 2 enemies at level 1, up to 8 at level 7 (1:00).
-- **Difficulty curve:** every timing and speed in 5.4 moves linearly from its start to its max value over the first 75 s (1:15), then holds. The shortening idle time means enemies, including newly spawned ones, fire sooner as the run goes on.
+- **Levels:** a new level every 5 s. Each level adds one enemy slot: 3 enemies at level 1, up to 8 at level 6 (0:25).
+- **Difficulty curve:** every timing and speed in 5.4 moves linearly from its start to its max value over the first 30 s, then holds. The shortening idle time means enemies, including newly spawned ones, fire sooner as the run goes on.
 - **Score:** survival time and kills. Both are tracked per run, and the best of each is kept (see section 10).
 - **Unlocks, scoring beyond that, win condition:** TBD.
 
@@ -155,7 +155,7 @@ Music, sound effects, feedback cues. TBD. The prototype has no audio.
 
 Decisions still waiting on the owner. Add them here as they come up.
 
-- **Difficulty numbers:** the curve in section 6 was sped up once. Does a run feel right at the start, around 0:30 and past 1:15?
+- **Difficulty numbers:** the curve in section 6 was sped up twice and now peaks at 0:30. Is the peak survivable, or does the cap (8 enemies) need to come down?
 - **Lives:** the run ends on the first hit. Keep it, or allow a few hits before losing?
 
 ### Deferred
