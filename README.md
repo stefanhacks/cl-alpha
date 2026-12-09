@@ -1,4 +1,4 @@
-# pixi-claude-template
+# cl-alpha
 
 Browser game client built with Vite, TypeScript and Pixi.js (the only runtime dependency).
 
