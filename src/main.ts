@@ -1,8 +1,12 @@
 import "./style.css";
-import { Application, Graphics } from "pixi.js";
+import { Application, FederatedPointerEvent, Graphics, Text } from "pixi.js";
 
 const PIVOT_SIZE_RATIO = 0.05;
 const PIVOT_COLOR = 0x00ff00;
+const TOUCH_SIZE_RATIO = 0.08;
+const TOUCH_COLOR = 0xffffff;
+const TOUCH_ALPHA = 0.5;
+const LABEL_MARGIN = 8;
 const MAX_RESOLUTION = 2;
 
 const app = new Application();
@@ -17,15 +21,66 @@ await app.init({
 document.body.appendChild(app.canvas);
 
 const pivot = new Graphics();
+const touch = new Graphics();
+const label = new Text({
+  text: "",
+  style: { fill: TOUCH_COLOR, fontFamily: "monospace", fontSize: 14 },
+});
 
-app.stage.addChild(pivot);
+touch.alpha = TOUCH_ALPHA;
+touch.visible = false;
+label.anchor.set(1, 1);
+
+app.stage.addChild(pivot, touch, label);
 
 const layout = (width: number, height: number) => {
-  const radius = (Math.min(width, height) * PIVOT_SIZE_RATIO) / 2;
+  const shortSide = Math.min(width, height);
 
-  pivot.clear().circle(0, 0, radius).fill(PIVOT_COLOR);
+  pivot.clear().circle(0, 0, (shortSide * PIVOT_SIZE_RATIO) / 2).fill(PIVOT_COLOR);
   pivot.position.set(width / 2, height / 2);
+  touch.clear().circle(0, 0, (shortSide * TOUCH_SIZE_RATIO) / 2).fill(TOUCH_COLOR);
+  label.position.set(width - LABEL_MARGIN, height - LABEL_MARGIN);
 };
+
+let activePointerId: number | null = null;
+
+const showTouch = (event: FederatedPointerEvent) => {
+  const { x, y } = event.global;
+
+  touch.position.set(x, y);
+  touch.visible = true;
+  label.text = `x: ${Math.round(x)}  y: ${Math.round(y)}`;
+};
+
+const onPointerDown = (event: FederatedPointerEvent) => {
+  if (activePointerId !== null) {
+    return;
+  }
+
+  activePointerId = event.pointerId;
+  showTouch(event);
+};
+
+const onPointerMove = (event: FederatedPointerEvent) => {
+  if (event.pointerId === activePointerId) {
+    showTouch(event);
+  }
+};
+
+const onPointerUp = (event: FederatedPointerEvent) => {
+  if (event.pointerId === activePointerId) {
+    activePointerId = null;
+    touch.visible = false;
+  }
+};
+
+app.stage.eventMode = "static";
+app.stage.hitArea = app.screen;
+app.stage.on("pointerdown", onPointerDown);
+app.stage.on("globalpointermove", onPointerMove);
+app.stage.on("pointerup", onPointerUp);
+app.stage.on("pointerupoutside", onPointerUp);
+app.stage.on("pointercancel", onPointerUp);
 
 app.renderer.on("resize", layout);
 
