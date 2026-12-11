@@ -64,19 +64,6 @@ const recordTake = (): Take => {
   return { frames, settled, clean, faces };
 };
 
-// Records a set of takes up front, keeping the settled ones when there are any.
-export const recordTakes = (count: number) => {
-  const all = Array.from({ length: count }, () => recordTake());
-  const clean = all.filter((take) => take.clean);
-  const settled = all.filter((take) => take.settled);
-
-  if (clean.length > 0) {
-    return clean;
-  }
-
-  return settled.length > 0 ? settled : all;
-};
-
 // Picks a take whose faces match the most of the chosen result, at random among equals.
 export const pickTake = (takes: Take[], values: number[]) => {
   const score = (take: Take) => take.faces.filter((face, index) => face === values[index]).length;
@@ -84,4 +71,40 @@ export const pickTake = (takes: Take[], values: number[]) => {
   const pool = takes.filter((take) => score(take) === best);
 
   return pool[Math.floor(Math.random() * pool.length)];
+};
+
+// Takes are recorded in small batches so the page stays responsive: a minimum set is ready at
+// startup, and the rest are added in the background, a few per frame.
+export const createTakeBank = (target: number) => {
+  const clean: Take[] = [];
+  let attempts = 0;
+
+  const recordBatch = () => {
+    const take = recordTake();
+
+    attempts += 1;
+
+    if (take.clean) {
+      clean.push(take);
+    }
+  };
+
+  return {
+    clean,
+    // Records until at least `minClean` clean takes exist (or the target is reached).
+    recordUntil: (minClean: number) => {
+      while (clean.length < minClean && attempts < target) {
+        recordBatch();
+      }
+    },
+    // Records for up to `budgetMs`, then returns so the frame can finish.
+    recordWithin: (budgetMs: number) => {
+      const end = performance.now() + budgetMs;
+
+      while (attempts < target && performance.now() < end) {
+        recordBatch();
+      }
+    },
+    done: () => attempts >= target,
+  };
 };
