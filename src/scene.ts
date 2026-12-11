@@ -1,6 +1,7 @@
 // The 3D stage: renderer, scene, lights, table, and a camera placed so the dice look the same size on any screen.
 // It also owns the tray (the walled area the dice are thrown in, fitted to what's visible) and the rest centre.
 // main.ts creates the stage once and calls `resize` on window resize; roll.ts reads `tray` and `restCenter`.
+// Public API: `Stage`, `createStage`.
 import {
   AmbientLight,
   Color,

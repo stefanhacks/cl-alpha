@@ -5,6 +5,7 @@
 //   3. throw:   the found throw is played back frame by frame. The result is reported just before it ends.
 //   4. present: the stopped dice slide flat to the middle of the table, squared to the camera.
 // main.ts starts rolls and calls `update` every frame; the panel (ui.ts) only hears back through the callbacks.
+// Public API: `randomFace`, `createDice`, `RollerOptions`, `createRoller`.
 import { Vector3, type Mesh, type Scene } from "three";
 import { DIE_SIZE, createDieMesh, restQuaternion, squaredQuaternion } from "./dice/die";
 import type { Tray } from "./dice/physics";

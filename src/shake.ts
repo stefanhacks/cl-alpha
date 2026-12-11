@@ -1,6 +1,7 @@
 // Shake to roll: when the switch (the panel's checkbox, see ui.ts) is on, a hard shake of the device calls
 // `onShake`. main.ts passes its roll starter, which ignores shakes while a roll is playing.
 // Uses the device motion sensor. iOS needs a permission prompt, which must come from a tap (the checkbox).
+// Public API: `ShakeSwitch`, `setupShakeToRoll`.
 
 // How far the measured acceleration must stray from gravity, in m/s².
 const SHAKE_THRESHOLD = 18;

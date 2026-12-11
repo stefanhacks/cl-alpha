@@ -1,24 +1,15 @@
-/**
- * The die itself: its mesh, which value sits on which face, and orientation maths for face-up values.
- *
- * Public API:
- * - `DIE_SIZE`: edge length in world units (1).
- * - `createDieMesh()`: a textured three.js cube for one die.
- * - `restQuaternion(value, yaw)`: orientation with `value` face up.
- * - `squaredQuaternion(q)`: same face up, snapped to the nearest quarter turn about the vertical.
- * - `valueUpFor(q)`: which value is face up for an orientation.
- * - `upInDieFrame(q)`: world up expressed in the die's own frame.
- * - `relabelTurn(landed, wanted)`: smallest self-rotation of the cube that swaps which value ends on top.
- *
- * Used by the app to build and pose die meshes, and by `throw.ts` to read and change throw results.
- * The cube's local axes match three.js `BoxGeometry` (face order +X, -X, +Y, -Y, +Z, -Z).
- */
+// The die itself: its mesh, which value sits on which face, and orientation maths for face-up values.
+//
+// Public API: `DIE_SIZE`, `createDieMesh`, `restQuaternion`, `squaredQuaternion`, `valueUpFor`, `upInDieFrame`,
+// `relabelTurn`.
+//
+// Used by the app to build and pose die meshes, and by `throw.ts` to read and change throw results.
+// The cube's local axes match three.js `BoxGeometry` (face order +X, -X, +Y, -Y, +Z, -Z).
 import { BoxGeometry, CanvasTexture, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from "three";
 
-/** Edge length of a die in world units. Every other size in `src/dice/` is scaled to it. */
+// Edge length of a die in world units. Every other size in `src/dice/` is scaled to it.
 export const DIE_SIZE = 1;
 
-// --- Look --------------------------------------------------------------------------------------------------------
 // Side of each face's square canvas texture, in pixels.
 const TEXTURE_PX = 256;
 // Pip radius as a fraction of the face width.
@@ -31,7 +22,7 @@ const ROUGHNESS = 0.35;
 const UP = new Vector3(0, 1, 0);
 const QUARTER_TURN = Math.PI / 2;
 
-/** A face of the cube: its pip value and outward normal in the die's local frame. */
+// A face of the cube: its pip value and outward normal in the die's local frame.
 type Face = { value: number; normal: Vector3 };
 
 // Same order as BoxGeometry's material groups: +X, -X, +Y, -Y, +Z, -Z. Opposite faces always sum to 7.
@@ -90,17 +81,15 @@ const faceTexture = (value: number) => {
   return new CanvasTexture(canvas);
 };
 
-/** A new die mesh, `DIE_SIZE` wide, centred on its origin, one pip texture per face. Needs a DOM (canvas). */
+// A new die mesh, `DIE_SIZE` wide, centred on its origin, one pip texture per face. Needs a DOM (canvas).
 export const createDieMesh = () => {
   const materials = FACES.map((f) => new MeshStandardMaterial({ map: faceTexture(f.value), roughness: ROUGHNESS }));
 
   return new Mesh(new BoxGeometry(DIE_SIZE, DIE_SIZE, DIE_SIZE), materials);
 };
 
-/**
- * Orientation where `value`'s face (1 to 6) points straight up, then turned about the vertical axis by `yaw`
- * radians. Returns a new `Quaternion`.
- */
+// Orientation where `value`'s face (1 to 6) points straight up, then turned about the vertical axis by `yaw`
+// radians. Returns a new `Quaternion`.
 export const restQuaternion = (value: number, yaw: number) => {
   const align = new Quaternion().setFromUnitVectors(faceFor(value).normal, UP);
 
@@ -110,12 +99,10 @@ export const restQuaternion = (value: number, yaw: number) => {
 // All 24 ways to turn a cube onto itself: any face up, in any of four quarter turns.
 const CUBE_TURNS = FACES.flatMap((face) => [0, 1, 2, 3].map((k) => restQuaternion(face.value, k * QUARTER_TURN)));
 
-/**
- * The smallest of the cube's 24 self-rotations that brings `wanted`'s face to where `landed`'s face is
- * (both 1 to 6). The cube's shape is unchanged by it, so a die turned this way (applied in its local frame,
- * `orientation * turn`) moves exactly the same and ends with `wanted` on top instead of `landed`.
- * Returns one of the shared `CUBE_TURNS` instances: clone it before mutating.
- */
+// The smallest of the cube's 24 self-rotations that brings `wanted`'s face to where `landed`'s face is
+// (both 1 to 6). The cube's shape is unchanged by it, so a die turned this way (applied in its local frame,
+// `orientation * turn`) moves exactly the same and ends with `wanted` on top instead of `landed`.
+// Returns one of the shared `CUBE_TURNS` instances: clone it before mutating.
 export const relabelTurn = (landed: number, wanted: number) => {
   const target = faceFor(landed).normal;
   const source = faceFor(wanted).normal;
@@ -126,10 +113,10 @@ export const relabelTurn = (landed: number, wanted: number) => {
   return options.reduce((best, turn) => (Math.abs(turn.w) > Math.abs(best.w) ? turn : best));
 };
 
-/** World up (+Y) expressed in the local frame of a die with orientation `q`. Returns a new `Vector3`. */
+// World up (+Y) expressed in the local frame of a die with orientation `q`. Returns a new `Vector3`.
 export const upInDieFrame = (q: Quaternion) => UP.clone().applyQuaternion(q.clone().invert());
 
-/** Which value (1 to 6) faces up for a die in orientation `q`: the face whose normal is closest to up. */
+// Which value (1 to 6) faces up for a die in orientation `q`: the face whose normal is closest to up.
 export const valueUpFor = (q: Quaternion) => {
   const localUp = upInDieFrame(q);
   let best = FACES[0];
@@ -143,11 +130,9 @@ export const valueUpFor = (q: Quaternion) => {
   return best.value;
 };
 
-/**
- * Same face up as `q`, turned about the vertical to the nearest quarter turn so the die's sides line up
- * with the world axes. The camera only tilts up and down, so that also lines them up with the screen.
- * Returns a new `Quaternion`.
- */
+// Same face up as `q`, turned about the vertical to the nearest quarter turn so the die's sides line up
+// with the world axes. The camera only tilts up and down, so that also lines them up with the screen.
+// Returns a new `Quaternion`.
 export const squaredQuaternion = (q: Quaternion) => {
   const value = valueUpFor(q);
   const turn = q.clone().multiply(restQuaternion(value, 0).invert());

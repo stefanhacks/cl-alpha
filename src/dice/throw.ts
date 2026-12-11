@@ -1,37 +1,30 @@
-/**
- * Choosing a throw that looks like pure physics but lands on a result picked in advance.
- *
- * How a roll works:
- * 1. The app picks the result first, then calls `searchThrow` from the dice's held poses.
- * 2. `searchThrow` simulates throws off-screen with cannon-es (shared random heading, per-die speed, lift and
- *    random spin) and records one `Pose` per die every 1/60 s frame until both dice sleep. A throw is
- *    rejected when a die doesn't end flat, no die hit a wall at speed, or a die touched anything within
- *    `MIN_BLEND_FRAMES` frames; the last two rules are dropped after `RELAX_AFTER` attempts.
- * 3. `relabelThrow` gives each die the smallest of the cube's 24 self-rotations (`relabelTurn`) that puts
- *    the wanted value on the face that landed up, trying both orders of the value pair and keeping the
- *    cheaper. The turn is blended in linearly over the first frames of flight, finishing before the die's
- *    first contact, while it spins fast, so it can't be seen. The playback then ends on the chosen values.
- *
- * Public API: `FRAME_MS`, `Pose`, `Throw`, `searchThrow`, `relabelThrow`.
- * Units: world units (a die is 1 wide), radians, seconds for physics, frames at 60 fps, ms for budgets.
- */
+// Choosing a throw that looks like pure physics but lands on a result picked in advance.
+//
+// How a roll works:
+// 1. The app picks the result first, then calls `searchThrow` from the dice's held poses.
+// 2. `searchThrow` simulates throws off-screen with cannon-es (shared random heading, per-die speed, lift and
+//    random spin) and records one `Pose` per die every 1/60 s frame until both dice sleep. A throw is
+//    rejected when a die doesn't end flat, no die hit a wall at speed, or a die touched anything within
+//    `MIN_BLEND_FRAMES` frames; the last two rules are dropped after `RELAX_AFTER` attempts.
+// 3. `relabelThrow` gives each die the smallest of the cube's 24 self-rotations (`relabelTurn`) that puts
+//    the wanted value on the face that landed up, trying both orders of the value pair and keeping the
+//    cheaper. The turn is blended in linearly over the first frames of flight, finishing before the die's
+//    first contact, while it spins fast, so it can't be seen. The playback then ends on the chosen values.
+//
+// Public API: `FRAME_MS`, `Throw`, `searchThrow`, `ThrowSearch`, `relabelThrow`.
+// Units: world units (a die is 1 wide), radians, seconds for physics, frames at 60 fps, ms for budgets.
 import { Body } from "cannon-es";
 import { Quaternion, Vector3 } from "three";
 import { DIE_SIZE, relabelTurn, upInDieFrame, valueUpFor } from "./die";
 import { createDiceWorld, type Tray } from "./physics";
 import { poseOf, quaternionOf, turnedPose, type Pose } from "./pose";
 
-export type { Pose };
-
-/**
- * A recorded throw. `frames[k][i]`: pose of die `i` at frame `k` (frame 0 is 1/60 s after release; the held
- * pose itself is not included). The last frame is the rest pose. `faces[i]`: value up on die `i` at rest.
- * `firstContact[i]`: first frame die `i` touches the table, a wall or the other die.
- */
+// A recorded throw. `frames[k][i]`: pose of die `i` at frame `k` (frame 0 is 1/60 s after release; the held
+// pose itself is not included). The last frame is the rest pose. `faces[i]`: value up on die `i` at rest.
+// `firstContact[i]`: first frame die `i` touches the table, a wall or the other die.
 export type Throw = { frames: Pose[][]; faces: number[]; firstContact: number[] };
 
-// --- Timing ------------------------------------------------------------------------------------------------------
-/** Duration of one recorded frame in ms (60 fps). Playback at this rate is real time. */
+// Duration of one recorded frame in ms (60 fps). Playback at this rate is real time.
 export const FRAME_MS = 1000 / 60;
 // Physics substeps per recorded frame, and the resulting step in seconds.
 const SUBSTEPS = 2;
@@ -39,7 +32,6 @@ const STEP_SECONDS = 1 / 60 / SUBSTEPS;
 // A throw that hasn't come to rest within this many frames (6 s) is discarded.
 const MAX_FRAMES = 360;
 
-// --- Release (the flick) -----------------------------------------------------------------------------------------
 // Horizontal speed in world units/s, scaled to the tray: a few die widths across, so the dice reach a wall
 // without rattling around it.
 const SPEED_MIN = 5.5;
@@ -52,13 +44,11 @@ const LIFT_MAX = 5;
 const FLICK_SPIN_MIN = 25;
 const FLICK_SPIN_MAX = 37;
 
-// --- Relabel blend -----------------------------------------------------------------------------------------------
 // The result turn is blended in over this many frames of flight, fewer if the die touches something sooner.
 const BLEND_FRAMES = 12;
 // Throws where a die touches something sooner than this (frames) are skipped: the turn would show.
 const MIN_BLEND_FRAMES = 6;
 
-// --- Acceptance --------------------------------------------------------------------------------------------------
 // A wall touch only counts as a bounce when the die's horizontal speed is above this (world units/s), not
 // when it slides into it.
 const HIT_SPEED = 2;
@@ -138,14 +128,12 @@ const simulateThrow = (tray: Tray, start: Pose[], strict: boolean): Throw | null
   return null;
 };
 
-/**
- * Starts an incremental search for a clean throw from `start` (the held pose of each die) inside `tray`.
- * Returns:
- * - `step(budgetMs)`: call once per animation frame; simulates attempts for up to `budgetMs` ms of wall
- *   time and returns the found `Throw`, or null while still searching. Once found, keeps returning it.
- * - `attempts()`: how many throws have been simulated so far.
- * The found throw can land on any faces: pass it to `relabelThrow` to get the chosen ones.
- */
+// Starts an incremental search for a clean throw from `start` (the held pose of each die) inside `tray`.
+// Returns:
+// - `step(budgetMs)`: call once per animation frame; simulates attempts for up to `budgetMs` ms of wall
+//   time and returns the found `Throw`, or null while still searching. Once found, keeps returning it.
+// - `attempts()`: how many throws have been simulated so far.
+// The found throw can land on any faces: pass it to `relabelThrow` to get the chosen ones.
 export const searchThrow = (tray: Tray, start: Pose[]) => {
   let found: Throw | null = null;
   let attempts = 0;
@@ -165,7 +153,7 @@ export const searchThrow = (tray: Tray, start: Pose[]) => {
   };
 };
 
-/** The handle `searchThrow` returns: call `step` each frame until it gives a throw. */
+// The handle `searchThrow` returns: call `step` each frame until it gives a throw.
 export type ThrowSearch = ReturnType<typeof searchThrow>;
 
 // Rotation angle of a unit quaternion in radians, 0 to π (q and -q count as the same rotation).
@@ -174,13 +162,11 @@ const turnAngle = (q: Quaternion) => 2 * Math.acos(Math.min(1, Math.abs(q.w)));
 // Sum of rotation angles, in radians: how far the relabel turns move the dice in total.
 const totalTurn = (turns: Quaternion[]) => turns.reduce((sum, turn) => sum + turnAngle(turn), 0);
 
-/**
- * Makes a found throw (two dice) land on `values` (two values, 1 to 6) in either order: [2, 6] is the same
- * result as [6, 2], and the order needing the smaller total turn is used. Returns a new `Throw` with the
- * same frame count and `firstContact`, and `faces` set to the values in the order the dice now show them.
- * The held pose is untouched (it isn't a frame), so the throw starts exactly where the dice are held; each
- * die's turn grows linearly from none to full over its first max(1, min(BLEND_FRAMES, firstContact)) frames.
- */
+// Makes a found throw (two dice) land on `values` (two values, 1 to 6) in either order: [2, 6] is the same
+// result as [6, 2], and the order needing the smaller total turn is used. Returns a new `Throw` with the
+// same frame count and `firstContact`, and `faces` set to the values in the order the dice now show them.
+// The held pose is untouched (it isn't a frame), so the throw starts exactly where the dice are held; each
+// die's turn grows linearly from none to full over its first max(1, min(BLEND_FRAMES, firstContact)) frames.
 export const relabelThrow = (found: Throw, values: number[]): Throw => {
   const orders = [values, [values[1], values[0]]];
   const turnsFor = (order: number[]) => found.faces.map((face, index) => relabelTurn(face, order[index]));

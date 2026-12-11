@@ -2,6 +2,7 @@
 // (Random, a value per die, Shake to roll, Pin dice in place). Built in code so there's no markup to keep in sync.
 // It knows nothing about rolling: main.ts reads the controls through the returned API and wires the events,
 // and shake.ts drives the Shake to roll checkbox through `shake`.
+// Public API: `Panel`, `createPanel`.
 import type { ShakeSwitch } from "./shake";
 
 export type Panel = {
