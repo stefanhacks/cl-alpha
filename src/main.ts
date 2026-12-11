@@ -1,446 +1,51 @@
+// Entry point: builds the stage (scene.ts), the dice and roller (roll.ts), the panel (ui.ts) and
+// shake to roll (shake.ts), wires them together, and runs the frame loop. No logic of its own beyond that.
 import "./style.css";
-import {
-  AmbientLight,
-  Color,
-  DirectionalLight,
-  Mesh,
-  MeshStandardMaterial,
-  PerspectiveCamera,
-  PlaneGeometry,
-  Quaternion,
-  Scene,
-  Vector3,
-  WebGLRenderer,
-} from "three";
-import { DIE_SIZE, createDieMesh, restQuaternion, squaredQuaternion } from "./dice/die";
-import type { Tray } from "./dice/physics";
-import { FRAME_MS, relabelThrow, searchThrow, type Pose, type Throw } from "./dice/throw";
+import { createRoller, createDice, randomFace } from "./roll";
+import { createStage } from "./scene";
+import { setupShakeToRoll } from "./shake";
+import { createPanel } from "./ui";
 
-const MAX_RESOLUTION = 2;
-const FOV = 35;
-// The camera looks down at the table from this angle above the horizontal.
-const CAMERA_ELEVATION = (60 * Math.PI) / 180;
-// How many die widths fit across the short side of the screen. Higher means smaller dice.
-const VIEW_DICE = 5;
-// Walls sit this far inside the visible edges, so a die against one is still fully on screen.
-const TRAY_MARGIN = 0.2;
-// Before each throw the dice lift a little where they are, keeping their orientation, then are flicked.
-// The lift also gives them time in the air, where the result turn is blended in (see throw.ts).
-const LIFT_MS = 250;
-const LIFT_HEIGHT = 0.6;
+// Longest step the animation takes in one frame, so a stalled or hidden tab doesn't jump ahead.
+const MAX_FRAME_MS = 50;
 
-// Half the distance between the lifted dice: wide enough that they can't overlap at any orientation.
-const HOLD_GAP = 0.9;
-// How far a lifted die reaches sideways at most (a die turned 45° flat): keeps it inside a narrow portrait tray.
-const HOLD_REACH = 0.71;
-const SEARCH_BUDGET_MS = 8;
-// The result appears this long before the dice stop.
-const RESULT_LEAD_MS = 300;
-// Once stopped, the dice slide flat to the middle of the table to show the result.
-const PRESENT_MS = 500;
-// Half the distance between the shown dice. Squared, they fit side by side even in a portrait tray.
-const PRESENT_GAP = 0.75;
-// The dice rest, lift and are shown this far below the middle of the table, away from the panel.
-const REST_OFFSET = 0.6;
-
-type Present = { start: number; from: Pose[]; to: Pose[] };
-
-type Roll = {
-  values: number[];
-  elapsed: number;
-  from: Pose[];
-  to: Pose[];
-  // Dice only turn; their positions stay where the roll started.
-  pinned: boolean;
-  search: ReturnType<typeof searchThrow>;
-  take: Throw | null;
-  throwStart: number | null;
-  shown: boolean;
-  present: Present | null;
-};
-
-const randomFace = () => 1 + Math.floor(Math.random() * 6);
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
-
-const poseOf = (mesh: Mesh): Pose => ({
-  x: mesh.position.x,
-  y: mesh.position.y,
-  z: mesh.position.z,
-  qx: mesh.quaternion.x,
-  qy: mesh.quaternion.y,
-  qz: mesh.quaternion.z,
-  qw: mesh.quaternion.w,
+const stage = createStage();
+const dice = createDice(stage.scene, stage.restCenter());
+const panel = createPanel();
+const roller = createRoller({
+  dice,
+  tray: stage.tray,
+  restCenter: stage.restCenter,
+  onResult: panel.showResult,
+  onDone: () => panel.setRollEnabled(true),
 });
-
-const quaternionOf = (pose: Pose) => new Quaternion(pose.qx, pose.qy, pose.qz, pose.qw);
-
-const renderer = new WebGLRenderer({ antialias: true });
-
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_RESOLUTION));
-renderer.setSize(window.innerWidth, window.innerHeight);
-document.body.appendChild(renderer.domElement);
-
-const scene = new Scene();
-
-scene.background = new Color("#1e1e1e");
-
-const camera = new PerspectiveCamera(FOV, window.innerWidth / window.innerHeight, 0.1, 500);
-
-scene.add(new AmbientLight(0xffffff, 0.6));
-
-const sun = new DirectionalLight(0xffffff, 1.2);
-
-sun.position.set(3, 8, 4);
-scene.add(sun);
-
-const table = new Mesh(new PlaneGeometry(400, 400), new MeshStandardMaterial({ color: 0x2a2a2a }));
-
-table.rotation.x = -Math.PI / 2;
-scene.add(table);
-
-let tray: Tray = { minX: -1, maxX: 1, minZ: -1, maxZ: 1 };
-
-// Point on the plane at die-top height seen at a screen corner (normalised device coordinates).
-const groundAt = (nx: number, ny: number) => {
-  const dir = new Vector3(nx, ny, 0.5).unproject(camera).sub(camera.position);
-  const t = (DIE_SIZE - camera.position.y) / dir.y;
-
-  return camera.position.clone().addScaledVector(dir, t);
-};
-
-// Places the camera so the dice keep the same size on any screen, then fits the tray to what's visible.
-const fitView = () => {
-  const aspect = window.innerWidth / window.innerHeight;
-  const distance = (VIEW_DICE * DIE_SIZE) / (2 * Math.tan((FOV * Math.PI) / 360) * Math.min(1, aspect));
-
-  camera.aspect = aspect;
-  camera.position.set(0, Math.sin(CAMERA_ELEVATION) * distance, Math.cos(CAMERA_ELEVATION) * distance);
-  camera.lookAt(0, 0, 0);
-  camera.updateProjectionMatrix();
-  camera.updateMatrixWorld();
-
-  // The view narrows toward the bottom of the screen (nearer the camera), so the bottom corners set the width.
-  const bottomLeft = groundAt(-1, -1);
-  const top = groundAt(0, 1);
-
-  tray = {
-    minX: bottomLeft.x + TRAY_MARGIN,
-    maxX: -bottomLeft.x - TRAY_MARGIN,
-    minZ: top.z + TRAY_MARGIN,
-    maxZ: bottomLeft.z - TRAY_MARGIN,
-  };
-};
-
-fitView();
-
-// Where the dice rest between rolls: the middle of the table, moved down the screen (toward the camera).
-const trayCenter = () => new Vector3((tray.minX + tray.maxX) / 2, 0, (tray.minZ + tray.maxZ) / 2 + REST_OFFSET);
-
-const dice = [-1, 1].map((side) => {
-  const mesh = createDieMesh();
-
-  mesh.position.copy(trayCenter()).add(new Vector3(side * PRESENT_GAP, DIE_SIZE / 2, 0));
-  mesh.quaternion.copy(restQuaternion(1, 0));
-  scene.add(mesh);
-
-  return mesh;
-});
-
-// Where the dice are held just before the throw: lifted over the middle, side by side, as they lay.
-// Each die keeps the side it's on, so they don't cross while lifting.
-const holdPoses = (from: Pose[]) => {
-  const center = trayCenter();
-  const gap = Math.min(HOLD_GAP, (tray.maxX - tray.minX) / 2 - HOLD_REACH);
-  const firstIsLeft = from[0].x <= from[1].x;
-
-  return from.map((pose, index) => {
-    const side = (index === 0) === firstIsLeft ? -1 : 1;
-
-    return { ...pose, x: center.x + side * gap, y: DIE_SIZE / 2 + LIFT_HEIGHT, z: center.z };
-  });
-};
-
-// Where the stopped dice are shown: flat in the middle, left and right of each other, squared to the
-// camera with the same face up. Each die takes the spot on its own side, so their paths don't cross.
-const presentPoses = (from: Pose[]) => {
-  const center = trayCenter();
-  const firstIsLeft = from[0].x <= from[1].x;
-
-  return from.map((pose, index) => {
-    const side = (index === 0) === firstIsLeft ? -1 : 1;
-    const q = squaredQuaternion(new Quaternion(pose.qx, pose.qy, pose.qz, pose.qw));
-
-    return { x: center.x + side * PRESENT_GAP, y: DIE_SIZE / 2, z: center.z, qx: q.x, qy: q.y, qz: q.z, qw: q.w };
-  });
-};
-
-// Die indices from left to right.
-const slotOrder = (poses: Pose[]) => poses.map((_pose, index) => index).sort((a, b) => poses[a].x - poses[b].x);
-
-// DOM overlay: the result and the roll button. Created here so there's no markup to keep in sync.
-const panel = document.createElement("div");
-const result = document.createElement("div");
-const button = document.createElement("button");
-
-panel.style.cssText = "position:fixed;left:16px;top:16px;color:#eee;font:16px monospace;";
-button.textContent = "Roll";
-button.style.cssText = "margin-top:12px;padding:8px 16px;font:16px monospace;";
-result.textContent = "Press Roll";
-
-// Outcome controls: random by default, or pick each die's value.
-const controls = document.createElement("div");
-const randomToggle = document.createElement("input");
-const randomLabel = document.createElement("label");
-const selects = [0, 1].map(() => {
-  const select = document.createElement("select");
-
-  for (let value = 1; value <= 6; value++) {
-    select.add(new Option(String(value), String(value)));
-  }
-
-  select.style.cssText = "margin-left:8px;font:16px monospace;";
-  return select;
-});
-const shakeToggle = document.createElement("input");
-const shakeLabel = document.createElement("label");
-const pinToggle = document.createElement("input");
-const pinLabel = document.createElement("label");
-
-randomToggle.type = "checkbox";
-randomToggle.checked = true;
-randomLabel.append(randomToggle, " Random");
-shakeToggle.type = "checkbox";
-shakeLabel.append(shakeToggle, " Shake to roll");
-pinToggle.type = "checkbox";
-pinLabel.append(pinToggle, " Pin dice in place");
-controls.style.cssText = "margin-top:12px;";
-controls.append(
-  randomLabel,
-  selects[0],
-  selects[1],
-  document.createElement("br"),
-  shakeLabel,
-  document.createElement("br"),
-  pinLabel,
-);
-
-const syncSelects = () => {
-  selects.forEach((select) => {
-    select.disabled = randomToggle.checked;
-  });
-};
-
-syncSelects();
-randomToggle.addEventListener("change", syncSelects);
-panel.append(result, button, controls);
-document.body.appendChild(panel);
-
-let roll: Roll | null = null;
-
-const showResult = (values: number[]) => {
-  const total = values.reduce((sum, v) => sum + v, 0);
-
-  result.textContent = `Result: ${values[0]} + ${values[1]} = ${total}`;
-};
 
 const startRoll = () => {
-  if (roll) {
+  if (roller.isRolling()) {
     return;
   }
 
-  // The outcome is chosen before anything moves; the throw is turned to land on it.
-  const values = randomToggle.checked ? [randomFace(), randomFace()] : selects.map((select) => Number(select.value));
-  const from = dice.map(poseOf);
-  const to = holdPoses(from);
+  const values = panel.isRandom() ? [randomFace(), randomFace()] : panel.pickedValues();
 
-  roll = {
-    values,
-    elapsed: 0,
-    from,
-    to,
-    pinned: pinToggle.checked,
-    search: searchThrow(tray, to),
-    take: null,
-    throwStart: null,
-    shown: false,
-    present: null,
-  };
-  result.textContent = "Rolling...";
-  button.disabled = true;
-  // Usually done here, so the lift starts on the next frame.
-  advanceSearch(roll);
+  roller.start(values, panel.isPinned());
+  panel.setText("Rolling...");
+  panel.setRollEnabled(false);
 };
 
-const advanceSearch = (current: Roll) => {
-  const found = current.search.step(SEARCH_BUDGET_MS);
-
-  if (found) {
-    current.take = relabelThrow(found, current.values);
-  }
-};
-
-const applyPose = (mesh: Mesh, a: Pose, b: Pose, t: number) => {
-  mesh.position.set(lerp(a.x, b.x, t), lerp(a.y, b.y, t), lerp(a.z, b.z, t));
-  mesh.quaternion.slerpQuaternions(quaternionOf(a), quaternionOf(b), t);
-};
-
-// Each die rises to its hold spot, keeping its orientation.
-const stepLift = (current: Roll) => {
-  const t = easeOut(Math.min(current.elapsed / LIFT_MS, 1));
-
-  dice.forEach((mesh, index) => applyPose(mesh, current.from[index], current.to[index], t));
-};
-
-// Plays the found throw, blending between neighbouring recorded frames. Returns true when it's over.
-const stepThrow = (take: Throw, ms: number) => {
-  const last = take.frames.length - 1;
-  const frame = Math.min(ms / FRAME_MS, last);
-  const i = Math.floor(frame);
-  const j = Math.min(i + 1, last);
-
-  dice.forEach((mesh, index) => {
-    applyPose(mesh, take.frames[i][index], take.frames[j][index], frame - i);
-  });
-
-  return frame >= last;
-};
-
-const updateRoll = (dtMs: number) => {
-  const current = roll;
-
-  // Nothing moves until a throw is found, which is almost always right away.
-  if (!current?.take) {
-    return;
-  }
-
-  current.elapsed += dtMs;
-
-  if (current.throwStart === null) {
-    stepLift(current);
-
-    if (current.elapsed >= LIFT_MS) {
-      current.throwStart = current.elapsed;
-    }
-
-    return;
-  }
-
-  if (current.present) {
-    const t = Math.min((current.elapsed - current.present.start) / PRESENT_MS, 1);
-    const { from, to } = current.present;
-
-    dice.forEach((mesh, index) => applyPose(mesh, from[index], to[index], easeInOut(t)));
-
-    if (t >= 1) {
-      roll = null;
-      button.disabled = false;
-    }
-
-    return;
-  }
-
-  const take = current.take;
-  const throwMs = current.elapsed - current.throwStart;
-
-  if (!current.shown && throwMs >= take.frames.length * FRAME_MS - RESULT_LEAD_MS) {
-    current.shown = true;
-    // Ordered as the dice will sit once moved to the middle, so the text matches the table.
-    const final = take.frames[take.frames.length - 1];
-    // Pinned dice never move to the display spots, so they're read in the order they sit.
-    const slots = current.pinned ? current.from : presentPoses(final);
-
-    showResult(slotOrder(slots).map((index) => take.faces[index]));
-  }
-
-  if (stepThrow(take, throwMs)) {
-    const from = dice.map(poseOf);
-
-    current.present = { start: current.elapsed, from, to: presentPoses(from) };
-  }
-};
-
-button.addEventListener("click", startRoll);
-
-// Shake to roll uses the device motion sensor. iOS needs a permission prompt, which must come from a tap.
-const SHAKE_THRESHOLD = 18;
-const SHAKE_COOLDOWN_MS = 1200;
-const GRAVITY = 9.81;
-let lastShake = 0;
-
-const requestMotionAccess = async() => {
-  const motion = DeviceMotionEvent as unknown as { requestPermission?: () => Promise<string> };
-
-  if (!motion.requestPermission) {
-    return true;
-  }
-
-  return (await motion.requestPermission()) === "granted";
-};
-
-shakeToggle.addEventListener("change", () => {
-  if (!shakeToggle.checked) {
-    return;
-  }
-
-  if (typeof DeviceMotionEvent === "undefined") {
-    shakeToggle.checked = false;
-    shakeLabel.append(" (not supported here)");
-    return;
-  }
-
-  requestMotionAccess()
-    .then((granted) => {
-      shakeToggle.checked = granted;
-    })
-    .catch(() => {
-      shakeToggle.checked = false;
-    });
-});
-
-window.addEventListener("devicemotion", (event) => {
-  const accel = event.accelerationIncludingGravity;
-
-  if (!shakeToggle.checked || !accel) {
-    return;
-  }
-
-  const magnitude = Math.hypot(accel.x ?? 0, accel.y ?? 0, accel.z ?? 0);
-  const now = performance.now();
-
-  if (Math.abs(magnitude - GRAVITY) > SHAKE_THRESHOLD && now - lastShake > SHAKE_COOLDOWN_MS) {
-    lastShake = now;
-    startRoll();
-  }
-});
+panel.onRoll(startRoll);
+setupShakeToRoll(panel.shake, startRoll);
 
 // A resize mid-roll keeps the throw already found; the new tray applies from the next roll.
-window.addEventListener("resize", () => {
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  fitView();
-});
+window.addEventListener("resize", stage.resize);
 
 let lastTime = performance.now();
 
 const frame = (now: number) => {
-  const dtMs = Math.min(now - lastTime, 50);
+  const dtMs = Math.min(now - lastTime, MAX_FRAME_MS);
 
   lastTime = now;
-
-  if (roll && !roll.take) {
-    advanceSearch(roll);
-  }
-
-  const active = roll;
-
-  updateRoll(dtMs);
-
-  // Pinned: the roll plays out as usual, then each die is put back where it started, keeping only its turn.
-  if (active?.pinned) {
-    dice.forEach((mesh, index) => mesh.position.set(active.from[index].x, active.from[index].y, active.from[index].z));
-  }
-  renderer.render(scene, camera);
+  roller.update(dtMs);
+  stage.render();
   requestAnimationFrame(frame);
 };
 
