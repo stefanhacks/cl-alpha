@@ -2,8 +2,9 @@
 // How a roll works:
 // 1. The app picks the result first, then calls `searchThrow` from the dice's held poses.
 // 2. `searchThrow` simulates throws off-screen with cannon-es (shared random heading, per-die speed, lift and
-//    random spin). The heading is drawn among those that leave room to fly `MIN_BLEND_FRAMES` frames before
-//    a wall, so on a narrow portrait tray the dice are thrown along its length and records one `Pose` per die every 1/60 s frame until both dice sleep. A throw is
+//    random spin) and records one `Pose` per die every 1/60 s frame until both dice sleep. The heading is
+//    drawn among those that leave room to fly `MIN_BLEND_FRAMES` frames before a wall, so on a narrow
+//    portrait tray the dice are thrown along its length. A throw is
 //    rejected when a die doesn't end flat, no die hit a wall at speed, or a die touched anything within
 //    `MIN_BLEND_FRAMES` frames; those two rules are dropped after `RELAX_AFTER` attempts. Frames at the end
 //    where nothing visibly moves (the dice still have to fall asleep) are cut, and a throw still moving
