@@ -1,15 +1,8 @@
 import "./style.css";
-import { Application } from "pixi.js";
-import { createSlingshotController } from "./prefabs/slingshot-controller";
-import { createBow } from "./prototype/bow";
-import { createWall } from "./prototype/wall";
-import { createEnemies } from "./prototype/enemies";
+import { Application, Graphics } from "pixi.js";
 
+const CIRCLE_RADIUS = 50;
 const MAX_RESOLUTION = 2;
-// Bow and arrow prototype.
-const SHOW_BOW_PROTOTYPE = true;
-// Sister mechanic: walls grow from the pivot while dragging and disappear on release.
-const SHOW_WALL_PROTOTYPE = true;
 
 const app = new Application();
 
@@ -22,30 +15,16 @@ await app.init({
 
 document.body.appendChild(app.canvas);
 
-const wall = SHOW_WALL_PROTOTYPE ? createWall(app) : null;
-const bowHooks = {
-  onArrowFrame: (x: number, y: number) => enemies.hitAt(x, y),
-  onFire: () => {
-    wall?.reset();
-  },
+const circle = new Graphics()
+  .circle(0, 0, CIRCLE_RADIUS)
+  .fill(0x00ff00);
+
+app.stage.addChild(circle);
+
+const recenter = (width: number, height: number) => {
+  circle.position.set(width / 2, height / 2);
 };
-const bow = SHOW_BOW_PROTOTYPE ? createBow(app, bowHooks) : null;
 
-createSlingshotController(app, {
-  onDrag: (touch, pivot, radius) => {
-    bow?.draw(touch, pivot, radius);
-    wall?.draw(touch, pivot, radius);
-  },
-  onRelease: () => {
-    bow?.hide();
-    wall?.hide();
-  },
-});
+app.renderer.on("resize", recenter);
 
-const enemies = createEnemies(
-  app,
-  () => wall?.getSegments() ?? [],
-  () => {
-    wall?.registerHit();
-  },
-);
+recenter(app.screen.width, app.screen.height);
