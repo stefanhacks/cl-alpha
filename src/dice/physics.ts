@@ -3,7 +3,7 @@ import { DIE_SIZE } from "./die";
 
 const GRAVITY = -30;
 const FRICTION = 0.35;
-const RESTITUTION = 0.25;
+const RESTITUTION = 0.4;
 const START_X = -1.2;
 const START_Y = 2.2;
 // Invisible walls keep the dice inside the view. Inner edges sit at x = ±1.5 and z = ±1.5.
@@ -57,7 +57,7 @@ export const createDieBody = (world: World) => {
 export const throwDie = (body: Body, index: number) => {
   body.position.set(START_X, START_Y, index === 0 ? -0.6 : 0.6);
   body.quaternion.setFromEuler(random(0, Math.PI * 2), random(0, Math.PI * 2), random(0, Math.PI * 2));
-  body.velocity.set(random(3.5, 5), random(0.5, 1.5), random(-1, 1));
-  body.angularVelocity.set(random(-25, 25), random(-25, 25), random(-25, 25));
+  body.velocity.set(random(4.5, 6.5), random(1, 2.5), random(-1.2, 1.2));
+  body.angularVelocity.set(random(-35, 35), random(-35, 35), random(-35, 35));
   body.wakeUp();
 };
