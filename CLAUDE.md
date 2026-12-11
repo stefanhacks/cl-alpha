@@ -1,6 +1,6 @@
 # cl-alpha
 
-Browser game client. Vite + TypeScript + Pixi.js (`pixi.js` is the only runtime dependency).
+Browser game client. Vite + TypeScript + Three.js, with cannon-es for physics (`three` and `cannon-es` are the only runtime dependencies).
 
 ## Commands
 
