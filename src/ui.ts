@@ -1,4 +1,4 @@
-// DOM overlay: the Roll button, centred at the bottom, and the controls panel in the top-left corner
+// DOM overlay: the Roll button, centred at the bottom, and the controls panel centred at the top
 // (Forced result: Random or a chosen value per die; Pin dice in place). Built in code so there's no markup
 // to keep in sync; the look lives in style.css. It knows nothing about rolling: main.ts reads the controls
 // through the returned API and wires the events.

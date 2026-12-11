@@ -249,7 +249,7 @@ body {
   cursor: default;
 }
 
-/* Desktop: a bigger Roll button, and the panel moves to the top centre as one row. */
+/* Desktop: a bigger Roll button, and the panel laid out as one row. */
 @media (min-width: 768px) {
   .roll-button {
     bottom: calc(56px + env(safe-area-inset-bottom));
