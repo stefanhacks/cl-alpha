@@ -15,7 +15,7 @@ import {
 } from "three";
 import { DIE_SIZE, createDieMesh, restQuaternion, squaredQuaternion } from "./dice/die";
 import type { Tray } from "./dice/physics";
-import { FRAME_MS, searchThrow, type Pose, type Throw } from "./dice/throw";
+import { FRAME_MS, relabelThrow, searchThrow, type Pose, type Throw } from "./dice/throw";
 
 const MAX_RESOLUTION = 2;
 const FOV = 35;
@@ -237,7 +237,7 @@ const startRoll = () => {
     return;
   }
 
-  // The outcome is chosen before anything moves; the throw is searched to match it.
+  // The outcome is chosen before anything moves; the throw is turned to land on it.
   const values = randomToggle.checked ? [randomFace(), randomFace()] : selects.map((select) => Number(select.value));
   const to = gatherPoses();
 
@@ -246,7 +246,7 @@ const startRoll = () => {
     elapsed: 0,
     from: dice.map(poseOf),
     to,
-    search: searchThrow(tray, to, values),
+    search: searchThrow(tray, to),
     take: null,
     throwStart: null,
     shown: false,
@@ -254,6 +254,20 @@ const startRoll = () => {
   };
   result.textContent = "Rolling...";
   button.disabled = true;
+  // Usually done here, so the pickup starts on the next frame.
+  advanceSearch(roll);
+};
+
+// Once a throw is found, the hold orientation is replaced by the turned one, before the pickup starts.
+const advanceSearch = (current: Roll) => {
+  const found = current.search.step(SEARCH_BUDGET_MS);
+
+  if (found) {
+    const { start, take } = relabelThrow(found, current.to, current.values);
+
+    current.to = start;
+    current.take = take;
+  }
 };
 
 const applyPose = (mesh: Mesh, a: Pose, b: Pose, t: number) => {
@@ -289,17 +303,17 @@ const stepThrow = (take: Throw, ms: number) => {
 const updateRoll = (dtMs: number) => {
   const current = roll;
 
-  if (!current) {
+  // The pickup's end orientation depends on the throw, so nothing moves until one is found.
+  if (!current?.take) {
     return;
   }
 
   current.elapsed += dtMs;
 
-  // The throw starts once the dice are in hand and a matching throw is found, whichever comes last.
   if (current.throwStart === null) {
     stepGather(current);
 
-    if (current.elapsed >= GATHER_MS && current.take) {
+    if (current.elapsed >= GATHER_MS) {
       current.throwStart = current.elapsed;
     }
 
@@ -320,7 +334,7 @@ const updateRoll = (dtMs: number) => {
     return;
   }
 
-  const take = current.take as Throw;
+  const take = current.take;
   const throwMs = current.elapsed - current.throwStart;
 
   if (!current.shown && throwMs >= take.frames.length * FRAME_MS - RESULT_LEAD_MS) {
@@ -407,7 +421,7 @@ const frame = (now: number) => {
   lastTime = now;
 
   if (roll && !roll.take) {
-    roll.take = roll.search.step(SEARCH_BUDGET_MS);
+    advanceSearch(roll);
   }
 
   updateRoll(dtMs);

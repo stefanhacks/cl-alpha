@@ -75,6 +75,20 @@ export const restQuaternion = (value: number, yaw: number) => {
   return new Quaternion().setFromAxisAngle(UP, yaw).multiply(align);
 };
 
+// All 24 ways to turn a cube onto itself: any face up, in any of four quarter turns.
+const CUBE_TURNS = FACES.flatMap((face) => [0, 1, 2, 3].map((k) => restQuaternion(face.value, (k * Math.PI) / 2)));
+
+// A turn of the die onto itself that brings `wanted`'s face to where `landed`'s face is, picked at random
+// among the four that do. The cube's shape doesn't change under it, so a throw started from the die
+// turned this way moves exactly the same, and ends with `wanted` on top instead of `landed`.
+export const relabelTurn = (landed: number, wanted: number) => {
+  const target = faceFor(landed).normal;
+  const source = faceFor(wanted).normal;
+  const options = CUBE_TURNS.filter((turn) => source.clone().applyQuaternion(turn).dot(target) > 0.99);
+
+  return options[Math.floor(Math.random() * options.length)];
+};
+
 // Same face up, turned to the nearest quarter turn so its sides line up with the screen.
 // The camera only tilts up and down, so lining up with the world axes is lining up with the screen.
 export const squaredQuaternion = (q: Quaternion) => {
