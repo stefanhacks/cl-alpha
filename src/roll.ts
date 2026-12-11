@@ -7,7 +7,7 @@
 // main.ts starts rolls and calls `update` every frame; the panel (ui.ts) only hears back through `onDone`.
 // Public API: `randomFace`, `createDice`, `RollerOptions`, `createRoller`.
 import { Vector3, type Mesh, type Scene } from "three";
-import { DIE_SIZE, restQuaternion, squaredQuaternion } from "./dice/die";
+import { DIE_SIZE, FLAT_REACH, restQuaternion, squaredQuaternion } from "./dice/die";
 import type { Tray } from "./dice/physics";
 import { poseOf, quaternionOf, type Pose } from "./dice/pose";
 import { FRAME_MS, relabelThrow, searchThrow, type Throw, type ThrowSearch } from "./dice/throw";
@@ -18,8 +18,6 @@ const LIFT_MS = 250;
 const LIFT_HEIGHT = 0.6;
 // Half the distance between the lifted dice: wide enough that they can't overlap at any orientation.
 const HOLD_GAP = 0.9;
-// How far a lifted die reaches sideways at most (a die turned 45° flat): keeps it inside a narrow portrait tray.
-const HOLD_REACH = 0.71;
 // Frame time given to the throw search on each frame until it finds one.
 const SEARCH_BUDGET_MS = 8;
 // Once stopped, the dice slide flat to the middle of the table to show the result.
@@ -96,7 +94,8 @@ export const createRoller = ({ dice, tray, restCenter, onDone }: RollerOptions) 
   const holdPoses = (from: Pose[]) => {
     const center = restCenter();
     const { minX, maxX } = tray();
-    const gap = Math.min(HOLD_GAP, (maxX - minX) / 2 - HOLD_REACH);
+    // Each held die keeps `FLAT_REACH` clear of the side walls, so it fits a narrow portrait tray.
+    const gap = Math.min(HOLD_GAP, (maxX - minX) / 2 - FLAT_REACH);
 
     return from.map((pose, index) => ({
       ...pose,

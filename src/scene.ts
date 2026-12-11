@@ -18,7 +18,9 @@ import { DIE_SIZE } from "./dice/die";
 import type { Tray } from "./dice/physics";
 import { createFeltMaterial, createFeltShade, FELT_BACKGROUND } from "./felt";
 
+// Highest device pixel ratio rendered at: sharper screens are drawn at 2x and scaled up, to save fill rate.
 const MAX_RESOLUTION = 2;
+// Vertical field of view of the camera, in degrees.
 const FOV = 35;
 // The camera looks down at the table from this angle above the horizontal.
 const CAMERA_ELEVATION = (60 * Math.PI) / 180;
