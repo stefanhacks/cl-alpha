@@ -1,0 +1,126 @@
+import { Body } from "cannon-es";
+import { Quaternion, Vector3 } from "three";
+import { DIE_SIZE, valueUpFor } from "./die";
+import { createDiceWorld, type Tray } from "./physics";
+
+// A roll is searched for, not forced: random throws are simulated off-screen from where the dice are
+// until one lands on the chosen values, and that throw's frames are played back as recorded.
+
+export type Pose = { x: number; y: number; z: number; qx: number; qy: number; qz: number; qw: number };
+export type Throw = { frames: Pose[][]; faces: number[] };
+
+export const FRAME_MS = 1000 / 60;
+const SUBSTEPS = 2;
+const STEP = 1 / 60 / SUBSTEPS;
+// A throw that hasn't come to rest by then is discarded.
+const MAX_FRAMES = 240;
+const SPEED_MIN = 16;
+const SPEED_MAX = 22;
+const LIFT_MIN = 2;
+const LIFT_MAX = 5;
+const SPIN = 20;
+// Both dice leave the hand in about the same direction, a little apart.
+const SPREAD = 0.35;
+// A wall touch only counts as a bounce when the die hits it at speed, not when it slides into it.
+const HIT_SPEED = 2;
+// At least one die should hit a wall. If no such throw lands on the result within this many attempts,
+// any throw that does is taken, so a roll can never stall.
+const RELAX_BOUNCE_AFTER = 150;
+const FLAT_TOLERANCE = 0.05;
+const UPRIGHT_MIN = 0.98;
+
+const random = (min: number, max: number) => min + Math.random() * (max - min);
+
+const poseOf = (body: Body): Pose => ({
+  x: body.position.x,
+  y: body.position.y,
+  z: body.position.z,
+  qx: body.quaternion.x,
+  qy: body.quaternion.y,
+  qz: body.quaternion.z,
+  qw: body.quaternion.w,
+});
+
+const quaternionOf = (pose: Pose) => new Quaternion(pose.qx, pose.qy, pose.qz, pose.qw);
+
+// Flat on the table, a face straight up: not on an edge, against a wall, or on the other die.
+const restsFlat = (pose: Pose) => {
+  const up = new Vector3(0, 1, 0).applyQuaternion(quaternionOf(pose).invert());
+
+  const upness = Math.max(Math.abs(up.x), Math.abs(up.y), Math.abs(up.z));
+
+  return Math.abs(pose.y - DIE_SIZE / 2) < FLAT_TOLERANCE && upness > UPRIGHT_MIN;
+};
+
+const simulate = (tray: Tray, start: Pose[], needBounce: boolean): Throw | null => {
+  const { world, dice, walls } = createDiceWorld(tray, start.length);
+  const heading = Math.random() * Math.PI * 2;
+  const hits = dice.map(() => 0);
+
+  dice.forEach((body, index) => {
+    const pose = start[index];
+    const angle = heading + random(-SPREAD, SPREAD);
+    const speed = random(SPEED_MIN, SPEED_MAX);
+
+    body.position.set(pose.x, pose.y, pose.z);
+    body.quaternion.set(pose.qx, pose.qy, pose.qz, pose.qw);
+    body.velocity.set(Math.cos(angle) * speed, random(LIFT_MIN, LIFT_MAX), Math.sin(angle) * speed);
+    body.angularVelocity.set(random(-SPIN, SPIN), random(-SPIN, SPIN), random(-SPIN, SPIN));
+    body.addEventListener(Body.COLLIDE_EVENT_NAME, (event: { body: Body }) => {
+      if (walls.has(event.body) && Math.hypot(body.velocity.x, body.velocity.z) > HIT_SPEED) {
+        hits[index] += 1;
+      }
+    });
+  });
+
+  const frames: Pose[][] = [];
+
+  for (let f = 0; f < MAX_FRAMES; f++) {
+    for (let s = 0; s < SUBSTEPS; s++) {
+      world.step(STEP);
+    }
+
+    frames.push(dice.map(poseOf));
+
+    if (dice.every((body) => body.sleepState === Body.SLEEPING)) {
+      const last = frames[frames.length - 1];
+
+      if (!last.every(restsFlat) || (needBounce && hits.every((n) => n === 0))) {
+        return null;
+      }
+
+      return { frames, faces: last.map((pose) => valueUpFor(quaternionOf(pose))) };
+    }
+  }
+
+  return null;
+};
+
+const key = (values: number[]) => [...values].sort((a, b) => a - b).join();
+
+// Order doesn't matter: [2, 6] is the same result as [6, 2].
+// Call `step` every frame; it simulates throws for up to `budgetMs` and returns the match once found.
+export const searchThrow = (tray: Tray, start: Pose[], values: number[]) => {
+  const wanted = key(values);
+  let found: Throw | null = null;
+  let attempts = 0;
+
+  return {
+    step: (budgetMs: number) => {
+      const end = performance.now() + budgetMs;
+
+      while (!found && performance.now() < end) {
+        const candidate = simulate(tray, start, attempts < RELAX_BOUNCE_AFTER);
+
+        attempts += 1;
+
+        if (candidate && key(candidate.faces) === wanted) {
+          found = candidate;
+        }
+      }
+
+      return found;
+    },
+    attempts: () => attempts,
+  };
+};

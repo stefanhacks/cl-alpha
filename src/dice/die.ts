@@ -75,13 +75,6 @@ export const restQuaternion = (value: number, yaw: number) => {
   return new Quaternion().setFromAxisAngle(UP, yaw).multiply(align);
 };
 
-// Heading of the die's local +X axis around the vertical axis.
-export const headingOf = (q: Quaternion) => {
-  const forward = new Vector3(1, 0, 0).applyQuaternion(q);
-
-  return Math.atan2(-forward.z, forward.x);
-};
-
 // Which value is face-up for a die in the given orientation.
 export const valueUpFor = (q: Quaternion) => {
   const localUp = UP.clone().applyQuaternion(q.clone().invert());
