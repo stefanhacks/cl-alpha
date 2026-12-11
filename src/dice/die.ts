@@ -1,22 +1,17 @@
 // The die itself: its mesh, which value sits on which face, and orientation maths for face-up values.
 //
-// Public API: `DIE_SIZE`, `createDieMesh`, `restQuaternion`, `squaredQuaternion`, `valueUpFor`, `upInDieFrame`,
+// Public API: `DIE_SIZE`, `loadDieMesh`, `restQuaternion`, `squaredQuaternion`, `valueUpFor`, `upInDieFrame`,
 // `relabelTurn`.
 //
 // Used by the app to build and pose die meshes, and by `throw.ts` to read and change throw results.
-// The cube's local axes match three.js `BoxGeometry` (face order +X, -X, +Y, -Y, +Z, -Z).
-import { BoxGeometry, CanvasTexture, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from "three";
+// The mesh is `assets/die.glb` (credits in `assets/CREDITS.md`): a unit cube centred on its origin, pips modelled.
+import { Mesh, Quaternion, Vector3, type BufferGeometry, type Material } from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import dieModelUrl from "../assets/die.glb?url";
 
 // Edge length of a die in world units. Every other size in `src/dice/` is scaled to it.
 export const DIE_SIZE = 1;
-
-// Side of each face's square canvas texture, in pixels.
-const TEXTURE_PX = 256;
-// Pip radius as a fraction of the face width.
-const PIP_RADIUS = 0.09;
-const FACE_COLOR = "#ffffff";
-const PIP_COLOR = "#111111";
-const ROUGHNESS = 0.35;
 
 // World up; the table is the y = 0 plane.
 const UP = new Vector3(0, 1, 0);
@@ -25,25 +20,15 @@ const QUARTER_TURN = Math.PI / 2;
 // A face of the cube: its pip value and outward normal in the die's local frame.
 type Face = { value: number; normal: Vector3 };
 
-// Same order as BoxGeometry's material groups: +X, -X, +Y, -Y, +Z, -Z. Opposite faces always sum to 7.
+// Where the model's pips are, in its local frame. Opposite faces always sum to 7.
 const FACES: Face[] = [
-  { value: 1, normal: new Vector3(1, 0, 0) },
-  { value: 6, normal: new Vector3(-1, 0, 0) },
-  { value: 2, normal: new Vector3(0, 1, 0) },
-  { value: 5, normal: new Vector3(0, -1, 0) },
+  { value: 5, normal: new Vector3(1, 0, 0) },
+  { value: 2, normal: new Vector3(-1, 0, 0) },
+  { value: 1, normal: new Vector3(0, 1, 0) },
+  { value: 6, normal: new Vector3(0, -1, 0) },
   { value: 3, normal: new Vector3(0, 0, 1) },
   { value: 4, normal: new Vector3(0, 0, -1) },
 ];
-
-// Pip positions as fractions of the face, from the top-left corner.
-const PIPS: Record<number, [number, number][]> = {
-  1: [[0.5, 0.5]],
-  2: [[0.25, 0.25], [0.75, 0.75]],
-  3: [[0.25, 0.25], [0.5, 0.5], [0.75, 0.75]],
-  4: [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]],
-  5: [[0.25, 0.25], [0.75, 0.25], [0.5, 0.5], [0.25, 0.75], [0.75, 0.75]],
-  6: [[0.25, 0.25], [0.75, 0.25], [0.25, 0.5], [0.75, 0.5], [0.25, 0.75], [0.75, 0.75]],
-};
 
 // The face showing `value` (1 to 6); throws on anything else.
 const faceFor = (value: number) => {
@@ -56,36 +41,34 @@ const faceFor = (value: number) => {
   return face;
 };
 
-// A white square with black pips for `value`.
-const faceTexture = (value: number) => {
-  const canvas = document.createElement("canvas");
-  const ctx = canvas.getContext("2d");
+// Loads the die model as one mesh, `DIE_SIZE` wide and centred on its origin. Its parts (body, pips) are merged
+// into one geometry with a material group each. `clone()` the result for each die: clones share geometry and
+// materials. Rejects if the file can't be loaded.
+export const loadDieMesh = async() => {
+  const gltf = await new GLTFLoader().loadAsync(dieModelUrl);
+  const geometries: BufferGeometry[] = [];
+  const materials: Material[] = [];
 
-  canvas.width = TEXTURE_PX;
-  canvas.height = TEXTURE_PX;
+  gltf.scene.updateMatrixWorld(true);
+  gltf.scene.traverse((node) => {
+    if (node instanceof Mesh) {
+      // glTF gives one material per mesh part.
+      const part = node as Mesh<BufferGeometry, Material>;
 
-  if (!ctx) {
-    throw new Error("2D canvas is not available");
+      geometries.push(part.geometry.clone().applyMatrix4(part.matrixWorld));
+      materials.push(part.material);
+    }
+  });
+
+  const geometry = mergeGeometries(geometries, true);
+
+  if (!geometry) {
+    throw new Error("Die model parts could not be merged");
   }
 
-  ctx.fillStyle = FACE_COLOR;
-  ctx.fillRect(0, 0, TEXTURE_PX, TEXTURE_PX);
-  ctx.fillStyle = PIP_COLOR;
+  geometry.scale(DIE_SIZE, DIE_SIZE, DIE_SIZE);
 
-  for (const [x, y] of PIPS[value]) {
-    ctx.beginPath();
-    ctx.arc(x * TEXTURE_PX, y * TEXTURE_PX, PIP_RADIUS * TEXTURE_PX, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  return new CanvasTexture(canvas);
-};
-
-// A new die mesh, `DIE_SIZE` wide, centred on its origin, one pip texture per face. Needs a DOM (canvas).
-export const createDieMesh = () => {
-  const materials = FACES.map((f) => new MeshStandardMaterial({ map: faceTexture(f.value), roughness: ROUGHNESS }));
-
-  return new Mesh(new BoxGeometry(DIE_SIZE, DIE_SIZE, DIE_SIZE), materials);
+  return new Mesh(geometry, materials);
 };
 
 // Orientation where `value`'s face (1 to 6) points straight up, then turned about the vertical axis by `yaw`
