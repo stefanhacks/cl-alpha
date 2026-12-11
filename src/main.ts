@@ -13,7 +13,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
-import { DIE_SIZE, createDieMesh, restQuaternion } from "./dice/die";
+import { DIE_SIZE, createDieMesh, restQuaternion, squaredQuaternion } from "./dice/die";
 import type { Tray } from "./dice/physics";
 import { FRAME_MS, searchThrow, type Pose, type Throw } from "./dice/throw";
 
@@ -36,6 +36,8 @@ const SEARCH_BUDGET_MS = 8;
 const RESULT_LEAD_MS = 300;
 // Once stopped, the dice slide flat to the middle of the table to show the result.
 const PRESENT_MS = 500;
+// Half the distance between the shown dice. Squared, they fit side by side even in a portrait tray.
+const PRESENT_GAP = 0.75;
 
 type Present = { start: number; from: Pose[]; to: Pose[] };
 
@@ -159,25 +161,22 @@ const gatherPoses = () =>
     return { ...middleSpot(side), y: GATHER_HEIGHT, qx: q.x, qy: q.y, qz: q.z, qw: q.w };
   });
 
-// Where the stopped dice are shown: same face and turn, flat in the middle. Each die takes the spot on
-// its own side, so their paths don't cross.
+// Where the stopped dice are shown: flat in the middle, left and right of each other, squared to the
+// camera with the same face up. Each die takes the spot on its own side, so their paths don't cross.
 const presentPoses = (from: Pose[]) => {
-  const axis = (pose: Pose) => (alongX() ? pose.x : pose.z);
-  const firstIsLow = axis(from[0]) <= axis(from[1]);
+  const center = trayCenter();
+  const firstIsLeft = from[0].x <= from[1].x;
 
-  return from.map((pose, index) => ({
-    ...pose,
-    ...middleSpot((index === 0) === firstIsLow ? -1 : 1),
-    y: DIE_SIZE / 2,
-  }));
+  return from.map((pose, index) => {
+    const side = (index === 0) === firstIsLeft ? -1 : 1;
+    const q = squaredQuaternion(new Quaternion(pose.qx, pose.qy, pose.qz, pose.qw));
+
+    return { x: center.x + side * PRESENT_GAP, y: DIE_SIZE / 2, z: center.z, qx: q.x, qy: q.y, qz: q.z, qw: q.w };
+  });
 };
 
-// Die indices from the left (or far) spot to the right (or near) one.
-const slotOrder = (poses: Pose[]) => {
-  const axis = (pose: Pose) => (alongX() ? pose.x : pose.z);
-
-  return poses.map((_pose, index) => index).sort((a, b) => axis(poses[a]) - axis(poses[b]));
-};
+// Die indices from left to right.
+const slotOrder = (poses: Pose[]) => poses.map((_pose, index) => index).sort((a, b) => poses[a].x - poses[b].x);
 
 // DOM overlay: the result and the roll button. Created here so there's no markup to keep in sync.
 const panel = document.createElement("div");

@@ -75,6 +75,17 @@ export const restQuaternion = (value: number, yaw: number) => {
   return new Quaternion().setFromAxisAngle(UP, yaw).multiply(align);
 };
 
+// Same face up, turned to the nearest quarter turn so its sides line up with the screen.
+// The camera only tilts up and down, so lining up with the world axes is lining up with the screen.
+export const squaredQuaternion = (q: Quaternion) => {
+  const value = valueUpFor(q);
+  const turn = q.clone().multiply(restQuaternion(value, 0).invert());
+  const yaw = 2 * Math.atan2(turn.y, turn.w);
+  const quarter = Math.PI / 2;
+
+  return restQuaternion(value, Math.round(yaw / quarter) * quarter);
+};
+
 // Which value is face-up for a die in the given orientation.
 export const valueUpFor = (q: Quaternion) => {
   const localUp = UP.clone().applyQuaternion(q.clone().invert());
