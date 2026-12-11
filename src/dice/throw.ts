@@ -22,8 +22,6 @@ const SPEED_MIN = 8;
 const SPEED_MAX = 11;
 const LIFT_MIN = 2;
 const LIFT_MAX = 5;
-// Both dice leave the hand in about the same direction, a little apart.
-const SPREAD = 0.35;
 // A wall touch only counts as a bounce when the die hits it at speed, not when it slides into it.
 const HIT_SPEED = 2;
 // At least one die should hit a wall. After this many attempts without one, any clean throw is taken,
@@ -57,17 +55,17 @@ const restsFlat = (pose: Pose) => {
 
 const simulate = (tray: Tray, start: Pose[], spins: Spin[], needBounce: boolean): Throw | null => {
   const { world, dice, walls } = createDiceWorld(tray, start.length);
+  // Both dice are tossed in the same direction; only their speed and height vary.
   const heading = Math.random() * Math.PI * 2;
   const hits = dice.map(() => 0);
 
   dice.forEach((body, index) => {
     const pose = start[index];
-    const angle = heading + random(-SPREAD, SPREAD);
     const speed = random(SPEED_MIN, SPEED_MAX);
 
     body.position.set(pose.x, pose.y, pose.z);
     body.quaternion.set(pose.qx, pose.qy, pose.qz, pose.qw);
-    body.velocity.set(Math.cos(angle) * speed, random(LIFT_MIN, LIFT_MAX), Math.sin(angle) * speed);
+    body.velocity.set(Math.cos(heading) * speed, random(LIFT_MIN, LIFT_MAX), Math.sin(heading) * speed);
     // The dice leave the hand spinning exactly as the hand spun them, so there's no jump at release.
     body.angularVelocity.set(spins[index].x, spins[index].y, spins[index].z);
     body.addEventListener(Body.COLLIDE_EVENT_NAME, (event: { body: Body }) => {
