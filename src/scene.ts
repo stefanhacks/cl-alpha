@@ -1,6 +1,6 @@
 // The 3D stage: renderer, scene, lights, table, and a camera placed so the dice look the same size on any screen.
 // It also owns the tray (the walled area the dice are thrown in, fitted to what's visible) and the rest centre.
-// The table cloth comes from felt.ts.
+// The table cloth and the shade near the bottom of the screen come from felt.ts.
 // main.ts creates the stage once and calls `resize` on window resize; roll.ts reads `tray` and `restCenter`.
 // Public API: `Stage`, `createStage`.
 import {
@@ -16,7 +16,7 @@ import {
 } from "three";
 import { DIE_SIZE } from "./dice/die";
 import type { Tray } from "./dice/physics";
-import { createFeltMaterial, FELT_BACKGROUND } from "./felt";
+import { createFeltMaterial, createFeltShade, FELT_BACKGROUND } from "./felt";
 
 const MAX_RESOLUTION = 2;
 const FOV = 35;
@@ -71,6 +71,10 @@ export const createStage = (): Stage => {
   table.rotation.x = -Math.PI / 2;
   scene.add(table);
 
+  const shade = createFeltShade();
+
+  scene.add(shade.mesh);
+
   let tray: Tray = { minX: -1, maxX: 1, minZ: -1, maxZ: 1 };
 
   // Point on the plane at die-top height seen at a screen corner (normalised device coordinates).
@@ -91,6 +95,7 @@ export const createStage = (): Stage => {
     camera.lookAt(0, 0, 0);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
+    shade.fit(camera);
 
     // The view narrows toward the bottom of the screen (nearer the camera), so the bottom corners set the width.
     const bottomLeft = groundAt(-1, -1);

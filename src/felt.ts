@@ -1,9 +1,22 @@
 // The table cloth: a dark green poker felt drawn once on a canvas at startup, no image files.
 // One square tile holds a faint even grain and a tone-on-tone jacquard pattern (diagonal bands forming a
 // diamond lattice, a card suit in each diamond); the texture repeats it across the table.
-// scene.ts builds the table material from it and uses `FELT_BACKGROUND` behind the table.
-// Public API: `createFeltMaterial`, `FELT_BACKGROUND`.
-import { CanvasTexture, Color, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace } from "three";
+// It also makes the shade: a soft dark pool on the cloth nearest the camera, so the bottom of the screen
+// falls off gently into shadow while the play area keeps its colour.
+// scene.ts builds the table material, adds the shade and refits it on resize, and uses `FELT_BACKGROUND`
+// behind the table.
+// Public API: `createFeltMaterial`, `createFeltShade`, `FeltShade`, `FELT_BACKGROUND`.
+import {
+  CanvasTexture,
+  Color,
+  Mesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  PlaneGeometry,
+  RepeatWrapping,
+  SRGBColorSpace,
+  type Camera,
+} from "three";
 
 // Canvas side in pixels. One tile holds 2 × 2 lattice repeats.
 const TILE_PX = 1024;
@@ -24,6 +37,16 @@ const SUIT_SIZE = 0.22;
 // with no direction, since rows, columns or diagonal ribs read as scratches on high DPI screens.
 const GRAIN = 0.012;
 const ROUGHNESS = 0.95;
+// Shade: a radial darkening centred on the point of the table right below the camera (off the bottom of the
+// screen). Sizes are shares of the camera's distance to the table centre, so the shade sits at the same
+// place on screen at any aspect ratio. Fully dark up to SHADE_INNER, fading out by SHADE_OUTER.
+const SHADE_INNER = 0.12;
+const SHADE_OUTER = 0.62;
+// How dark the shade gets at its centre: the opacity of black laid over the cloth.
+const SHADE_OPACITY = 0.32;
+const SHADE_PX = 256;
+// Height above the table, enough to never fight it for depth while staying under any die.
+const SHADE_HEIGHT = 0.002;
 
 type Suit = (ctx: CanvasRenderingContext2D, size: number) => void;
 
@@ -198,4 +221,67 @@ export const createFeltMaterial = (maxAnisotropy: number, tableSize: number): Me
     roughness: ROUGHNESS,
     metalness: 0,
   });
+};
+
+export type FeltShade = {
+  mesh: Mesh;
+  // Re-centres and resizes the shade for the camera's current position. Call after moving the camera.
+  fit: (camera: Camera) => void;
+};
+
+// Opacity at a share t (0 at the centre, 1 at the rim) of the shade radius: flat, then a smooth fade.
+const shadeAt = (t: number) => {
+  const inner = SHADE_INNER / SHADE_OUTER;
+  const u = Math.min(1, Math.max(0, (t - inner) / (1 - inner)));
+
+  return SHADE_OPACITY * (1 - u * u * (3 - 2 * u));
+};
+
+// A black disc whose opacity fades smoothly to nothing at the rim. It's transparent and doesn't write depth,
+// so the dice (opaque, drawn first, above it) are never darkened.
+export const createFeltShade = (): FeltShade => {
+  const canvas = document.createElement("canvas");
+
+  canvas.width = SHADE_PX;
+  canvas.height = SHADE_PX;
+
+  const ctx = canvas.getContext("2d");
+
+  if (ctx) {
+    const image = ctx.createImageData(SHADE_PX, SHADE_PX);
+    const centre = (SHADE_PX - 1) / 2;
+
+    for (let y = 0; y < SHADE_PX; y++) {
+      for (let x = 0; x < SHADE_PX; x++) {
+        const t = Math.hypot(x - centre, y - centre) / centre;
+        // A little noise breaks the 8 bit steps of a slow gradient into grain instead of visible rings.
+        const dither = (hash(y * SHADE_PX + x + 0x40000) - 0.5) / 255;
+
+        image.data[(y * SHADE_PX + x) * 4 + 3] = Math.round(Math.max(0, shadeAt(t) + dither) * 255);
+      }
+    }
+
+    ctx.putImageData(image, 0, 0);
+  }
+
+  const mesh = new Mesh(
+    new PlaneGeometry(2, 2),
+    new MeshBasicMaterial({
+      color: 0x000000,
+      map: new CanvasTexture(canvas),
+      transparent: true,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+  );
+
+  mesh.rotation.x = -Math.PI / 2;
+
+  return {
+    mesh,
+    fit: (camera) => {
+      mesh.position.set(camera.position.x, SHADE_HEIGHT, camera.position.z);
+      mesh.scale.setScalar(camera.position.length() * SHADE_OUTER);
+    },
+  };
 };
