@@ -165,6 +165,9 @@ export const searchThrow = (tray: Tray, start: Pose[]) => {
   };
 };
 
+/** The handle `searchThrow` returns: call `step` each frame until it gives a throw. */
+export type ThrowSearch = ReturnType<typeof searchThrow>;
+
 // Rotation angle of a unit quaternion in radians, 0 to π (q and -q count as the same rotation).
 const turnAngle = (q: Quaternion) => 2 * Math.acos(Math.min(1, Math.abs(q.w)));
 

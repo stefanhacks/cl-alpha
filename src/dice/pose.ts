@@ -3,13 +3,12 @@
  *
  * Public API:
  * - `Pose`: one die's position and orientation in one frame (re-exported from `throw.ts`).
- * - `poseOf(body)`: snapshot a cannon-es body into a `Pose`.
+ * - `poseOf(object)`: snapshot a cannon-es body or a three.js mesh into a `Pose`.
  * - `quaternionOf(pose)`: the pose's orientation as a new three.js `Quaternion`.
  * - `turnedPose(pose, turn)`: the same pose with an extra rotation applied in the die's own frame.
  *
  * Poses are plain objects (no three.js or cannon-es instances) so throws can be stored and replayed cheaply.
  */
-import type { Body } from "cannon-es";
 import { Quaternion } from "three";
 
 /**
@@ -18,15 +17,21 @@ import { Quaternion } from "three";
  */
 export type Pose = { x: number; y: number; z: number; qx: number; qy: number; qz: number; qw: number };
 
-/** Snapshot of a physics body's current position and orientation. */
-export const poseOf = (body: Body): Pose => ({
-  x: body.position.x,
-  y: body.position.y,
-  z: body.position.z,
-  qx: body.quaternion.x,
-  qy: body.quaternion.y,
-  qz: body.quaternion.z,
-  qw: body.quaternion.w,
+/** Anything with a position and an orientation: a cannon-es `Body` or a three.js `Mesh`. */
+type Posed = {
+  position: { x: number; y: number; z: number };
+  quaternion: { x: number; y: number; z: number; w: number };
+};
+
+/** Snapshot of the object's current position and orientation. */
+export const poseOf = (object: Posed): Pose => ({
+  x: object.position.x,
+  y: object.position.y,
+  z: object.position.z,
+  qx: object.quaternion.x,
+  qy: object.quaternion.y,
+  qz: object.quaternion.z,
+  qw: object.quaternion.w,
 });
 
 /** The pose's orientation as a new `Quaternion` (safe to mutate). */

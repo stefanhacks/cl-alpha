@@ -2,6 +2,8 @@
 
 Browser game client. Vite + TypeScript + Three.js, with cannon-es for physics (`three` and `cannon-es` are the only runtime dependencies).
 
+For how the dice roller works and which file owns what, read the "How a roll works" and "Code map" sections of `README.md` first.
+
 ## Commands
 
 - `npm run dev`: local dev server
