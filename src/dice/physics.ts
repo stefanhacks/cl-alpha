@@ -57,7 +57,7 @@ export const createDieBody = (world: World) => {
 export const throwDie = (body: Body, index: number) => {
   body.position.set(START_X, START_Y, index === 0 ? -0.6 : 0.6);
   body.quaternion.setFromEuler(random(0, Math.PI * 2), random(0, Math.PI * 2), random(0, Math.PI * 2));
-  body.velocity.set(random(2.5, 4), random(0, 1), random(-0.8, 0.8));
-  body.angularVelocity.set(random(-18, 18), random(-18, 18), random(-18, 18));
+  body.velocity.set(random(3.5, 5), random(0.5, 1.5), random(-1, 1));
+  body.angularVelocity.set(random(-25, 25), random(-25, 25), random(-25, 25));
   body.wakeUp();
 };

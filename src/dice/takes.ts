@@ -1,5 +1,5 @@
-import { Quaternion } from "three";
-import { valueUpFor } from "./die";
+import { Quaternion, Vector3 } from "three";
+import { DIE_SIZE, valueUpFor } from "./die";
 import { createDieBody, createPhysicsWorld, throwDie } from "./physics";
 
 // A take is a recorded natural throw of two dice. Only the first 80% of a roll is physics; the
@@ -7,10 +7,12 @@ import { createDieBody, createPhysicsWorld, throwDie } from "./physics";
 export const TAKE_FRAMES = 106; // about 1.76 s at 60 fps
 const SETTLE_FRAMES = 6;
 const SETTLE_DISTANCE = 0.02;
+const FLAT_TOLERANCE = 0.05;
+const UPRIGHT_MIN = 0.98;
 const STEP = 1 / 60;
 
 export type Pose = { x: number; y: number; z: number; qx: number; qy: number; qz: number; qw: number };
-export type Take = { frames: Pose[][]; settled: boolean; faces: number[] };
+export type Take = { frames: Pose[][]; settled: boolean; clean: boolean; faces: number[] };
 
 type BodyState = {
   position: { x: number; y: number; z: number };
@@ -49,13 +51,28 @@ const recordTake = (): Take => {
   // Which face each die ended on; a take is used when these match the chosen result.
   const faces = last.map((pose) => valueUpFor(new Quaternion(pose.qx, pose.qy, pose.qz, pose.qw)));
 
-  return { frames, settled, faces };
+  // "Clean": both dice lie flat on the table, not on top of each other or on an edge, and don't overlap.
+  const flatAndUpright = (pose: Pose) => {
+    const up = new Vector3(0, 1, 0).applyQuaternion(new Quaternion(pose.qx, pose.qy, pose.qz, pose.qw).invert());
+
+    const upness = Math.max(Math.abs(up.x), Math.abs(up.y), Math.abs(up.z));
+
+    return Math.abs(pose.y - DIE_SIZE / 2) < FLAT_TOLERANCE && upness > UPRIGHT_MIN;
+  };
+  const clean = last.every(flatAndUpright) && distance(last[0], last[1]) >= DIE_SIZE;
+
+  return { frames, settled, clean, faces };
 };
 
 // Records a set of takes up front, keeping the settled ones when there are any.
 export const recordTakes = (count: number) => {
   const all = Array.from({ length: count }, () => recordTake());
+  const clean = all.filter((take) => take.clean);
   const settled = all.filter((take) => take.settled);
+
+  if (clean.length > 0) {
+    return clean;
+  }
 
   return settled.length > 0 ? settled : all;
 };

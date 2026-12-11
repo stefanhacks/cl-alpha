@@ -80,7 +80,41 @@ panel.style.cssText = "position:fixed;left:16px;top:16px;color:#eee;font:16px mo
 button.textContent = "Roll";
 button.style.cssText = "margin-top:12px;padding:8px 16px;font:16px monospace;";
 result.textContent = "Press Roll";
-panel.append(result, button);
+
+// Outcome controls: random by default, or pick each die's value.
+const controls = document.createElement("div");
+const randomToggle = document.createElement("input");
+const randomLabel = document.createElement("label");
+const selects = [0, 1].map(() => {
+  const select = document.createElement("select");
+
+  for (let value = 1; value <= 6; value++) {
+    select.add(new Option(String(value), String(value)));
+  }
+
+  select.style.cssText = "margin-left:8px;font:16px monospace;";
+  return select;
+});
+const shakeToggle = document.createElement("input");
+const shakeLabel = document.createElement("label");
+
+randomToggle.type = "checkbox";
+randomToggle.checked = true;
+randomLabel.append(randomToggle, " Random");
+shakeToggle.type = "checkbox";
+shakeLabel.append(shakeToggle, " Shake to roll");
+controls.style.cssText = "margin-top:12px;";
+controls.append(randomLabel, selects[0], selects[1], document.createElement("br"), shakeLabel);
+
+const syncSelects = () => {
+  selects.forEach((select) => {
+    select.disabled = randomToggle.checked;
+  });
+};
+
+syncSelects();
+randomToggle.addEventListener("change", syncSelects);
+panel.append(result, button, controls);
 document.body.appendChild(panel);
 
 let roll: Roll | null = null;
@@ -97,7 +131,7 @@ const startRoll = () => {
   }
 
   // The outcome is chosen before anything moves; the motion only shows it.
-  const values = [randomFace(), randomFace()];
+  const values = randomToggle.checked ? [randomFace(), randomFace()] : selects.map((select) => Number(select.value));
   const take = pickTake(takes, values);
 
   roll = { elapsed: 0, values, take, tail: null };
@@ -177,6 +211,58 @@ const updateRoll = (dtMs: number) => {
 };
 
 button.addEventListener("click", startRoll);
+
+// Shake to roll uses the device motion sensor. iOS needs a permission prompt, which must come from a tap.
+const SHAKE_THRESHOLD = 18;
+const SHAKE_COOLDOWN_MS = 1200;
+const GRAVITY = 9.81;
+let lastShake = 0;
+
+const requestMotionAccess = async() => {
+  const motion = DeviceMotionEvent as unknown as { requestPermission?: () => Promise<string> };
+
+  if (!motion.requestPermission) {
+    return true;
+  }
+
+  return (await motion.requestPermission()) === "granted";
+};
+
+shakeToggle.addEventListener("change", () => {
+  if (!shakeToggle.checked) {
+    return;
+  }
+
+  if (typeof DeviceMotionEvent === "undefined") {
+    shakeToggle.checked = false;
+    shakeLabel.append(" (not supported here)");
+    return;
+  }
+
+  requestMotionAccess()
+    .then((granted) => {
+      shakeToggle.checked = granted;
+    })
+    .catch(() => {
+      shakeToggle.checked = false;
+    });
+});
+
+window.addEventListener("devicemotion", (event) => {
+  const accel = event.accelerationIncludingGravity;
+
+  if (!shakeToggle.checked || !accel) {
+    return;
+  }
+
+  const magnitude = Math.hypot(accel.x ?? 0, accel.y ?? 0, accel.z ?? 0);
+  const now = performance.now();
+
+  if (Math.abs(magnitude - GRAVITY) > SHAKE_THRESHOLD && now - lastShake > SHAKE_COOLDOWN_MS) {
+    lastShake = now;
+    startRoll();
+  }
+});
 
 window.addEventListener("resize", () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
