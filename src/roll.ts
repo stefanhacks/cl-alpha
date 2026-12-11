@@ -7,7 +7,7 @@
 // main.ts starts rolls and calls `update` every frame; the panel (ui.ts) only hears back through the callbacks.
 // Public API: `randomFace`, `createDice`, `RollerOptions`, `createRoller`.
 import { Vector3, type Mesh, type Scene } from "three";
-import { DIE_SIZE, createDieMesh, restQuaternion, squaredQuaternion } from "./dice/die";
+import { DIE_SIZE, restQuaternion, squaredQuaternion } from "./dice/die";
 import type { Tray } from "./dice/physics";
 import { poseOf, quaternionOf, type Pose } from "./dice/pose";
 import { FRAME_MS, relabelThrow, searchThrow, type Throw, type ThrowSearch } from "./dice/throw";
@@ -73,10 +73,11 @@ const sideOf = (poses: Pose[], index: number) => {
 // Die indices from left to right.
 const slotOrder = (poses: Pose[]) => poses.map((_pose, index) => index).sort((a, b) => poses[a].x - poses[b].x);
 
-// Adds the two dice to the scene, 1 up, in their present spots around `restCenter`, and returns their meshes.
-export const createDice = (scene: Scene, restCenter: Vector3) =>
+// Adds two copies of `model` (see `loadDieMesh`) to the scene, 1 up, in their present spots around `restCenter`,
+// and returns their meshes.
+export const createDice = (scene: Scene, restCenter: Vector3, model: Mesh) =>
   [-1, 1].map((side) => {
-    const mesh = createDieMesh();
+    const mesh = model.clone();
 
     mesh.position.copy(restCenter).add(new Vector3(side * PRESENT_GAP, DIE_SIZE / 2, 0));
     mesh.quaternion.copy(restQuaternion(1, 0));

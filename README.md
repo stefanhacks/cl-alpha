@@ -21,7 +21,8 @@ Every device shows the same recorded motion; nothing is simulated live on screen
 | `src/roll.ts` | The two dice meshes and the roll state machine (search, lift, throw, present). |
 | `src/ui.ts` | DOM panel: result text, Roll button, Random/value pickers, Shake and Pin toggles. |
 | `src/shake.ts` | Shake to roll via the device motion sensor. |
-| `src/dice/die.ts` | Die mesh, face table (value ↔ side), and rotation helpers (rest, squared, relabel turn). |
+| `src/dice/die.ts` | Die mesh (loaded from `src/assets/die.glb`), face table (value ↔ side), and rotation helpers (rest, squared, relabel turn). |
+| `src/assets/` | The die model and `CREDITS.md` for it. |
 | `src/dice/physics.ts` | cannon-es world for one simulated throw: table, walls, dice bodies, materials. |
 | `src/dice/throw.ts` | Throw search and relabelling (steps 1 and 2 above). |
 | `src/dice/pose.ts` | `Pose` (plain position + quaternion) and helpers shared by the physics and the playback. |
