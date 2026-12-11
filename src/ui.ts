@@ -17,6 +17,7 @@ const element = <K extends keyof HTMLElementTagNameMap>(tag: K, className = "") 
   const node = document.createElement(tag);
 
   node.className = className;
+
   return node;
 };
 
@@ -32,6 +33,7 @@ const segment = (text: string, value: string, checked: boolean) => {
   input.checked = checked;
   caption.textContent = text;
   label.append(input, caption);
+
   return { label, input };
 };
 
@@ -60,6 +62,7 @@ export const createPanel = (): Panel => {
 
     label.append(`Die ${die}`, select);
     picks.append(label);
+
     return select;
   });
 

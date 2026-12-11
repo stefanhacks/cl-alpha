@@ -28,12 +28,12 @@ export default tseslint.config(
       "@typescript-eslint/no-unsafe-call": "error",
       "@typescript-eslint/no-unsafe-member-access": "error",
       "@typescript-eslint/no-unsafe-return": "error",
-      
+
       "@typescript-eslint/await-thenable": "error",
       "@typescript-eslint/no-floating-promises": "error",
       "@typescript-eslint/no-misused-promises": "error",
       "@typescript-eslint/require-await": "error",
-      
+
       "array-bracket-spacing": ["error", "never"],
       "comma-dangle": ["error", "always-multiline"],
       "comma-spacing": ["error", { before: false, after: true }],

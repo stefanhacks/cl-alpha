@@ -18,7 +18,8 @@ Every device shows the same recorded motion; nothing is simulated live on screen
 |---|---|
 | `src/main.ts` | Entry point: wires the modules below and runs the frame loop. |
 | `src/scene.ts` | Renderer, scene, lights, camera, and the tray (walled area fitted to the visible table). |
-| `src/roll.ts` | The two dice meshes and the roll state machine (search, lift, throw, present). |
+| `src/felt.ts` | Procedural poker felt for the table (canvas texture drawn at startup, no image files) and the shade that darkens the bottom of the screen. |
+| `src/roll.ts` | The two dice meshes and the roll state machine (search, lift, throw, present). `onResult` is an optional hook that nothing uses since the result text was removed. |
 | `src/ui.ts` | DOM overlay: Roll button (bottom centre) and controls panel (Forced result: Random or a value per die; Pin dice in place). Styles in `src/style.css`. |
 | `src/shake.ts` | Shake to roll via the device motion sensor: always on where available (iOS asks on the first tap). |
 | `src/dice/die.ts` | Die mesh (loaded from `src/assets/die.glb`), face table (value ↔ side), and rotation helpers (rest, squared, relabel turn). |
@@ -27,7 +28,7 @@ Every device shows the same recorded motion; nothing is simulated live on screen
 | `src/dice/throw.ts` | Throw search and relabelling (steps 1 and 2 above). |
 | `src/dice/pose.ts` | `Pose` (plain position + quaternion) and helpers shared by the physics and the playback. |
 
-Units: world units where a die is 1 wide, the table is y = 0, angles in radians, time in ms unless a name says otherwise. Each module starts with a header comment describing its role and API; tuning values are named constants at the top of each file.
+Units: world units where a die is 1 wide, the table is y = 0, angles in radians, time in ms unless a name says otherwise. Each module starts with a `//` header comment: its role, who uses it, then a closing `Public API:` line (except `main.ts`, the entry point); tuning values are named constants at the top of each file.
 
 ## Requirements
 

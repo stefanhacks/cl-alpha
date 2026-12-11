@@ -2,7 +2,7 @@
 
 Browser game client. Vite + TypeScript + Three.js, with cannon-es for physics (`three` and `cannon-es` are the only runtime dependencies).
 
-For how the dice roller works and which file owns what, read the "How a roll works" and "Code map" sections of `README.md` first.
+For how the dice roller works and which file owns what, read the "How a roll works" and "Code map" sections of `README.md` first. Keep the code map and each module's header comment (role, users, closing `Public API:` line) up to date when files or exports change.
 
 ## Commands
 
@@ -20,6 +20,7 @@ If `node_modules` is missing, install with `npm ci`. Run `npm run check` (`typec
 - Test behaviour that can break: rules, edge cases, timing, wiring between parts. Don't write tests that restate a constant, a data table or a one-line mapping.
 - While working, run only the tests that cover what changed. Run long suites (the full end-to-end run, every device) once, when the task is mostly done.
 - Tag tests that take over about 10 s as `@slow`, with a script that skips them, so iterating stays fast.
+- There is no test runner yet (no `test` script). Adding one is a new dev dependency: state the trade-off and ask first.
 
 ## Ask, don't assume
 

@@ -1,10 +1,8 @@
 // The die itself: its mesh, which value sits on which face, and orientation maths for face-up values.
-//
-// Public API: `DIE_SIZE`, `loadDieMesh`, `restQuaternion`, `squaredQuaternion`, `valueUpFor`, `upInDieFrame`,
-// `relabelTurn`.
-//
 // Used by the app to build and pose die meshes, and by `throw.ts` to read and change throw results.
 // The mesh is `assets/die.glb` (credits in `assets/CREDITS.md`): a unit cube centred on its origin, pips modelled.
+// Public API: `DIE_SIZE`, `loadDieMesh`, `restQuaternion`, `squaredQuaternion`, `valueUpFor`, `upInDieFrame`,
+// `relabelTurn`.
 import { Mesh, Quaternion, Vector3, type BufferGeometry, type Material } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
