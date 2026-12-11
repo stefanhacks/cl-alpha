@@ -34,6 +34,10 @@ const GATHER_GAP = 0.9;
 const SEARCH_BUDGET_MS = 8;
 // The result appears this long before the dice stop.
 const RESULT_LEAD_MS = 300;
+// Once stopped, the dice slide flat to the middle of the table to show the result.
+const PRESENT_MS = 500;
+
+type Present = { start: number; from: Pose[]; to: Pose[] };
 
 type Roll = {
   values: number[];
@@ -44,6 +48,7 @@ type Roll = {
   take: Throw | null;
   throwStart: number | null;
   shown: boolean;
+  present: Present | null;
 };
 
 const randomFace = () => 1 + Math.floor(Math.random() * 6);
@@ -133,21 +138,45 @@ const dice = [-1, 1].map((side) => {
   return mesh;
 });
 
-// Where the dice are held just before the throw: side by side over the middle, in a random orientation.
-// They line up along the tray's longer side, since a portrait tray is too narrow for them across.
-const gatherPoses = () => {
-  const center = trayCenter();
-  const alongX = tray.maxX - tray.minX >= tray.maxZ - tray.minZ;
+// Dice line up along the tray's longer side, since a portrait tray is too narrow for them across.
+const alongX = () => tray.maxX - tray.minX >= tray.maxZ - tray.minZ;
 
-  return [-1, 1].map((side) => {
+// Side by side over the middle: side -1 is left (or far), +1 is right (or near).
+const middleSpot = (side: number) => {
+  const center = trayCenter();
+  const offset = side * GATHER_GAP;
+
+  return alongX() ? { x: center.x + offset, z: center.z } : { x: center.x, z: center.z + offset };
+};
+
+// Where the dice are held just before the throw, in a random orientation.
+const gatherPoses = () =>
+  [-1, 1].map((side) => {
     const q = new Quaternion().setFromEuler(
       new Euler(Math.random() * Math.PI * 2, Math.random() * Math.PI * 2, Math.random() * Math.PI * 2),
     );
-    const x = center.x + (alongX ? side * GATHER_GAP : 0);
-    const z = center.z + (alongX ? 0 : side * GATHER_GAP);
 
-    return { x, y: GATHER_HEIGHT, z, qx: q.x, qy: q.y, qz: q.z, qw: q.w };
+    return { ...middleSpot(side), y: GATHER_HEIGHT, qx: q.x, qy: q.y, qz: q.z, qw: q.w };
   });
+
+// Where the stopped dice are shown: same face and turn, flat in the middle. Each die takes the spot on
+// its own side, so their paths don't cross.
+const presentPoses = (from: Pose[]) => {
+  const axis = (pose: Pose) => (alongX() ? pose.x : pose.z);
+  const firstIsLow = axis(from[0]) <= axis(from[1]);
+
+  return from.map((pose, index) => ({
+    ...pose,
+    ...middleSpot((index === 0) === firstIsLow ? -1 : 1),
+    y: DIE_SIZE / 2,
+  }));
+};
+
+// Die indices from the left (or far) spot to the right (or near) one.
+const slotOrder = (poses: Pose[]) => {
+  const axis = (pose: Pose) => (alongX() ? pose.x : pose.z);
+
+  return poses.map((_pose, index) => index).sort((a, b) => axis(poses[a]) - axis(poses[b]));
 };
 
 // DOM overlay: the result and the roll button. Created here so there's no markup to keep in sync.
@@ -222,6 +251,7 @@ const startRoll = () => {
     take: null,
     throwStart: null,
     shown: false,
+    present: null,
   };
   result.textContent = "Rolling...";
   button.disabled = true;
@@ -277,18 +307,36 @@ const updateRoll = (dtMs: number) => {
     return;
   }
 
+  if (current.present) {
+    const t = Math.min((current.elapsed - current.present.start) / PRESENT_MS, 1);
+    const { from, to } = current.present;
+
+    dice.forEach((mesh, index) => applyPose(mesh, from[index], to[index], easeInOut(t)));
+
+    if (t >= 1) {
+      roll = null;
+      button.disabled = false;
+    }
+
+    return;
+  }
+
   const take = current.take as Throw;
   const throwMs = current.elapsed - current.throwStart;
 
   if (!current.shown && throwMs >= take.frames.length * FRAME_MS - RESULT_LEAD_MS) {
     current.shown = true;
-    // Shown in the order the dice landed, so the text matches the table.
-    showResult(take.faces);
+    // Ordered as the dice will sit once moved to the middle, so the text matches the table.
+    const final = take.frames[take.frames.length - 1];
+    const slots = presentPoses(final);
+
+    showResult(slotOrder(slots).map((index) => take.faces[index]));
   }
 
   if (stepThrow(take, throwMs)) {
-    roll = null;
-    button.disabled = false;
+    const from = dice.map(poseOf);
+
+    current.present = { start: current.elapsed, from, to: presentPoses(from) };
   }
 };
 
