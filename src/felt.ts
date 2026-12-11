@@ -10,10 +10,10 @@ const TILE_PX = 1024;
 // World units (die widths) covered by one tile, so a diamond is half this wide.
 const TILE_WORLD = 5;
 // Base cloth colour, and the slightly lighter yarn of the pattern woven into it.
-const BASE_COLOR = "#225a37";
-const PATTERN_COLOR = "#28653f";
+const BASE_COLOR = "#2a7646";
+const PATTERN_COLOR = "#317f4d";
 // Seen far away the cloth averages to about this colour; the scene background uses it so no edge shows.
-export const FELT_BACKGROUND = "#1b4a2d";
+export const FELT_BACKGROUND = "#245d39";
 // Diagonal lattice bands: a wide soft band with a thin line on each side, in pixels.
 const BAND_WIDTH = 22;
 const BAND_LINE_WIDTH = 3;
@@ -28,7 +28,7 @@ const THREAD_VARIATION = 0.05;
 const FUZZ = 0.04;
 const ROUGHNESS = 0.95;
 // Strength of the weave bump. Kept small: the cloth should read as matte, not ridged.
-const BUMP_SCALE = 0.4;
+const BUMP_SCALE = 0.25;
 
 type Suit = (ctx: CanvasRenderingContext2D, size: number) => void;
 
@@ -99,7 +99,7 @@ const drawPattern = (ctx: CanvasRenderingContext2D) => {
 
   // Bands run along both diagonals, between the diamond centres (which sit where x ± y is a multiple of pitch).
   const band = (offset: number, width: number, sign: number) => {
-    for (let k = -2; k <= 4; k++) {
+    for (let k = -3; k <= 4; k++) {
       const c = k * pitch + pitch / 2 + offset;
 
       ctx.lineWidth = width;
@@ -110,9 +110,9 @@ const drawPattern = (ctx: CanvasRenderingContext2D) => {
         ctx.moveTo(c + TILE_PX, -TILE_PX);
         ctx.lineTo(c - 2 * TILE_PX, 2 * TILE_PX);
       } else {
-        // x - y = c - TILE_PX, so the bands land on the same diagonals mod pitch.
-        ctx.moveTo(c - TILE_PX - TILE_PX, -TILE_PX);
-        ctx.lineTo(c - TILE_PX + 2 * TILE_PX, 2 * TILE_PX);
+        // x - y = c
+        ctx.moveTo(c - TILE_PX, -TILE_PX);
+        ctx.lineTo(c + 2 * TILE_PX, 2 * TILE_PX);
       }
 
       ctx.stroke();
