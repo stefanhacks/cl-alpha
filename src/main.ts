@@ -27,14 +27,25 @@ const TRAY_MARGIN = 0.2;
 // Before each throw the dice lift a little where they are, then spin in place onto their throw orientation.
 const LIFT_MS = 250;
 const LIFT_HEIGHT = 0.6;
-const SPIN_MS = 1000;
-// The spin speeds up over SPIN_RAMP_MS, then keeps full speed and hands off to the flick at it. 5 turns give
-// about 37 rad/s, 35° a frame. Past 45° a frame a cube looks like it spins backwards, so keep below that.
-const SPIN_TURNS = 5;
-const SPIN_RAMP_MS = 300;
-const SPIN_RAMP = SPIN_RAMP_MS / SPIN_MS;
-// Full speed (radians per second): the turns are covered in the spin time, minus half the ramp.
-const SPIN_END_SPEED = (SPIN_TURNS * Math.PI * 2) / ((SPIN_MS / 1000) * (1 - SPIN_RAMP / 2));
+// The spin speeds up over the ease time, then keeps full speed and hands off to the flick at it. Full speed
+// is about 37 rad/s, 35° a frame. Past 45° a frame a cube looks like it spins backwards, so keep below that.
+const SPIN_TARGET_SPEED = 37;
+
+// Tuning knobs, changed from the panel. Read when a roll starts, so a change applies from the next roll.
+const settings = { easeMs: 300, spinMs: 1000, toss: 1 };
+
+type Spin = { ms: number; ramp: number; turns: number; speed: number };
+
+// The spin's extra rotation must be whole turns so it starts seamlessly. The turns are picked to get close
+// to SPIN_TARGET_SPEED for the chosen times, then full speed is set so they come out exact.
+const spinFor = (spinMs: number, easeMs: number): Spin => {
+  const ramp = Math.min(easeMs, spinMs) / spinMs;
+  // Time the spin would take at full speed throughout: the ease covers half the ground it would at full speed.
+  const fullSpeedSeconds = (spinMs / 1000) * (1 - ramp / 2);
+  const turns = Math.max(1, Math.round((SPIN_TARGET_SPEED * fullSpeedSeconds) / (Math.PI * 2)));
+
+  return { ms: spinMs, ramp, turns, speed: (turns * Math.PI * 2) / fullSpeedSeconds };
+};
 // Held dice end the spin face up and nearly square, turned by up to this much so they don't look placed.
 const HOLD_YAW = 0.4;
 // Half the distance between the spinning dice: wide enough that they can't pass through each other.
@@ -57,6 +68,7 @@ type Roll = {
   from: Pose[];
   to: Pose[];
   axes: Vector3[];
+  spin: Spin;
   search: ReturnType<typeof searchThrow>;
   take: Throw | null;
   throwStart: number | null;
@@ -70,8 +82,13 @@ const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t 
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 const easeSine = (t: number) => (1 - Math.cos(Math.PI * t)) / 2;
 // Share of the spin's turns done at time t (0 to 1): speed grows evenly during the ramp, then stays constant.
-const spinProgress = (t: number) =>
-  (t < SPIN_RAMP ? (t * t) / (2 * SPIN_RAMP) : t - SPIN_RAMP / 2) / (1 - SPIN_RAMP / 2);
+const spinProgress = (t: number, ramp: number) => {
+  if (ramp === 0) {
+    return t;
+  }
+
+  return (t < ramp ? (t * t) / (2 * ramp) : t - ramp / 2) / (1 - ramp / 2);
+};
 
 const poseOf = (mesh: Mesh): Pose => ({
   x: mesh.position.x,
@@ -234,7 +251,39 @@ const syncSelects = () => {
 
 syncSelects();
 randomToggle.addEventListener("change", syncSelects);
-panel.append(result, button, controls);
+// Tuning sliders for the knobs in `settings`.
+const tuning = document.createElement("div");
+
+const addKnob = (name: string, key: keyof typeof settings, min: number, max: number, step: number, unit: string) => {
+  const row = document.createElement("label");
+  const input = document.createElement("input");
+  const value = document.createElement("span");
+  const show = () => {
+    value.textContent = `${settings[key]}${unit}`;
+  };
+
+  input.type = "range";
+  input.min = String(min);
+  input.max = String(max);
+  input.step = String(step);
+  input.value = String(settings[key]);
+  input.style.cssText = "vertical-align:middle;margin:0 8px;width:120px;";
+  input.addEventListener("input", () => {
+    settings[key] = Number(input.value);
+    show();
+  });
+  row.style.cssText = "display:block;margin-top:6px;";
+  row.append(name, input, value);
+  show();
+  tuning.append(row);
+};
+
+tuning.style.cssText = "margin-top:12px;font:14px monospace;";
+// Ease is capped at the spin time when a roll starts.
+addKnob("Ease ", "easeMs", 0, 1000, 50, " ms");
+addKnob("Spin ", "spinMs", 200, 3000, 50, " ms");
+addKnob("Toss ", "toss", 0.5, 2, 0.1, "x");
+panel.append(result, button, controls, tuning);
 document.body.appendChild(panel);
 
 let roll: Roll | null = null;
@@ -255,6 +304,7 @@ const startRoll = () => {
   const from = dice.map(poseOf);
   const to = holdPoses(from);
   const axes = [randomAxis(), randomAxis()];
+  const spin = spinFor(settings.spinMs, settings.easeMs);
 
   roll = {
     values,
@@ -262,8 +312,9 @@ const startRoll = () => {
     from,
     to,
     axes,
+    spin,
     // The extra angle shrinks toward 0, so the dice turn the opposite way around their axes.
-    search: searchThrow(tray, to, axes.map((axis) => axis.clone().multiplyScalar(-SPIN_END_SPEED))),
+    search: searchThrow(tray, to, axes.map((axis) => axis.clone().multiplyScalar(-spin.speed)), settings.toss),
     take: null,
     throwStart: null,
     shown: false,
@@ -294,18 +345,19 @@ const applyPose = (mesh: Mesh, a: Pose, b: Pose, t: number) => {
 
 // Lift: each die rises to its hold spot, keeping its orientation. Spin: it turns in place onto the hold
 // orientation. The extra spin is whole turns, so it starts seamlessly, and it speeds up, then holds
-// SPIN_END_SPEED around its axis until the flick. The turn onto the hold orientation eases in and out,
+// full speed around its axis until the flick. The turn onto the hold orientation eases in and out,
 // so it adds no speed at the end.
 const stepHold = (current: Roll) => {
-  const spinT = Math.min(Math.max((current.elapsed - LIFT_MS) / SPIN_MS, 0), 1);
+  const { spin } = current;
+  const spinT = Math.min(Math.max((current.elapsed - LIFT_MS) / spin.ms, 0), 1);
   const settled = easeSine(spinT);
-  const spun = spinProgress(spinT);
+  const spun = spinProgress(spinT, spin.ramp);
   const liftT = easeOut(Math.min(current.elapsed / LIFT_MS, 1));
 
   dice.forEach((mesh, index) => {
     const from = current.from[index];
     const to = current.to[index];
-    const extra = new Quaternion().setFromAxisAngle(current.axes[index], SPIN_TURNS * Math.PI * 2 * (1 - spun));
+    const extra = new Quaternion().setFromAxisAngle(current.axes[index], spin.turns * Math.PI * 2 * (1 - spun));
 
     mesh.position.set(lerp(from.x, to.x, liftT), lerp(from.y, to.y, liftT), lerp(from.z, to.z, liftT));
     mesh.quaternion.slerpQuaternions(quaternionOf(from), quaternionOf(to), settled).premultiply(extra);
@@ -339,7 +391,7 @@ const updateRoll = (dtMs: number) => {
   if (current.throwStart === null) {
     stepHold(current);
 
-    if (current.elapsed >= LIFT_MS + SPIN_MS) {
+    if (current.elapsed >= LIFT_MS + current.spin.ms) {
       current.throwStart = current.elapsed;
     }
 
