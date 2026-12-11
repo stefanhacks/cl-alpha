@@ -16,12 +16,12 @@ import { DIE_SIZE, createDieMesh, headingOf, restQuaternion } from "./dice/die";
 import { TAKE_FRAMES, createTakeBank, pickTake, type Pose, type Take } from "./dice/takes";
 
 const MAX_RESOLUTION = 2;
-const TAKE_COUNT = 1000;
+const TAKE_COUNT = 3000;
 const TAKE_MIN_READY = 60;
 const TAKE_BUDGET_MS = 6;
 // Total roll length is split: the first 80% plays a recorded take, the last 20% eases each die onto its chosen face.
-const PHYSICS_MS = 1760;
-const TAIL_MS = 440;
+const PHYSICS_MS = (TAKE_FRAMES * 1000) / 60;
+const TAIL_MS = 600;
 const FRAME_MS = 1000 / 60;
 const REST_X = 0.9;
 
