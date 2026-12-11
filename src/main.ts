@@ -22,7 +22,7 @@ const FOV = 35;
 // The camera looks down at the table from this angle above the horizontal.
 const CAMERA_ELEVATION = (60 * Math.PI) / 180;
 // How many die widths fit across the short side of the screen. Higher means smaller dice.
-const VIEW_DICE = 12;
+const VIEW_DICE = 9;
 // Walls sit this far inside the visible edges, so a die against one is still fully on screen.
 const TRAY_MARGIN = 0.2;
 // Before each throw the dice are picked up from where they lie and brought to the middle of the table.
