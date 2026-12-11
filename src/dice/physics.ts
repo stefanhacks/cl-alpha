@@ -4,6 +4,10 @@ import { DIE_SIZE } from "./die";
 const GRAVITY = -30;
 const FRICTION = 0.35;
 const RESTITUTION = 0.25;
+const START_X = -3.5;
+const START_Y = 2.2;
+
+const random = (min: number, max: number) => min + Math.random() * (max - min);
 
 export const createPhysicsWorld = () => {
   const world = new World({ gravity: new Vec3(0, GRAVITY, 0) });
@@ -27,4 +31,13 @@ export const createDieBody = (world: World) => {
   world.addBody(body);
 
   return body;
+};
+
+// Starts a die from the left side of the table with a random spin and throw.
+export const throwDie = (body: Body, index: number) => {
+  body.position.set(START_X, START_Y, index === 0 ? -0.6 : 0.6);
+  body.quaternion.setFromEuler(random(0, Math.PI * 2), random(0, Math.PI * 2), random(0, Math.PI * 2));
+  body.velocity.set(random(4.5, 6.5), random(0, 1.5), random(-1, 1));
+  body.angularVelocity.set(random(-18, 18), random(-18, 18), random(-18, 18));
+  body.wakeUp();
 };

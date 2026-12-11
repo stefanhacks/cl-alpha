@@ -12,26 +12,23 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
-import type { Body } from "cannon-es";
-import { createDieBody, createPhysicsWorld } from "./dice/physics";
 import { DIE_SIZE, createDieMesh, headingOf, restQuaternion } from "./dice/die";
+import { TAKE_FRAMES, recordTakes, type Pose, type Take } from "./dice/takes";
 
 const MAX_RESOLUTION = 2;
-// Total roll length is split: the first 80% is physics, the last 20% eases each die onto its chosen face.
+const TAKE_COUNT = 24;
+// Total roll length is split: the first 80% plays a recorded take, the last 20% eases each die onto its chosen face.
 const PHYSICS_MS = 1760;
 const TAIL_MS = 440;
-const PHYSICS_STEP = 1 / 60;
+const FRAME_MS = 1000 / 60;
 const REST_X = 0.9;
-const START_X = -3.5;
-const START_Y = 2.2;
 
-type Die = { mesh: Mesh; body: Body };
 type Tail = { from: Quaternion[]; fromPos: Vector3[]; to: Quaternion[]; toPos: Vector3[] };
-type Roll = { elapsed: number; values: number[]; tail: Tail | null };
+type Roll = { elapsed: number; values: number[]; take: Take; tail: Tail | null };
 
-const random = (min: number, max: number) => min + Math.random() * (max - min);
 const randomFace = () => 1 + Math.floor(Math.random() * 6);
 const restPosition = (index: number) => new Vector3(index === 0 ? -REST_X : REST_X, DIE_SIZE / 2, 0);
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 const renderer = new WebGLRenderer({ antialias: true });
 
@@ -61,20 +58,18 @@ const table = new Mesh(new PlaneGeometry(40, 40), new MeshStandardMaterial({ col
 table.rotation.x = -Math.PI / 2;
 scene.add(table);
 
-const physics = createPhysicsWorld();
-const dice: Die[] = [0, 1].map((index) => {
+const dice = [0, 1].map((index) => {
   const mesh = createDieMesh();
-  const body = createDieBody(physics);
 
-  const rest = restPosition(index);
-
-  mesh.position.copy(rest);
+  mesh.position.copy(restPosition(index));
   mesh.quaternion.copy(restQuaternion(1, 0));
-  body.position.set(rest.x, rest.y, rest.z);
   scene.add(mesh);
 
-  return { mesh, body };
+  return mesh;
 });
+
+// Takes are recorded once, up front, so a roll never waits on physics.
+const takes = recordTakes(TAKE_COUNT);
 
 // DOM overlay: the result and the roll button. Created here so there's no markup to keep in sync.
 const panel = document.createElement("div");
@@ -101,55 +96,51 @@ const startRoll = () => {
     return;
   }
 
-  // The outcome is chosen before anything moves; the motion below only shows it.
+  // The outcome is chosen before anything moves; the motion only shows it.
   const values = [randomFace(), randomFace()];
+  const take = takes[Math.floor(Math.random() * takes.length)];
 
-  dice.forEach((die, index) => {
-    const start = new Vector3(START_X, START_Y, index === 0 ? -0.6 : 0.6);
-
-    die.body.position.set(start.x, start.y, start.z);
-    die.body.quaternion.setFromEuler(random(0, Math.PI * 2), random(0, Math.PI * 2), random(0, Math.PI * 2));
-    die.body.velocity.set(random(4.5, 6.5), random(0, 1.5), random(-1, 1));
-    die.body.angularVelocity.set(random(-18, 18), random(-18, 18), random(-18, 18));
-    die.body.wakeUp();
-  });
-
-  roll = { elapsed: 0, values, tail: null };
+  roll = { elapsed: 0, values, take, tail: null };
   result.textContent = "Rolling...";
   button.disabled = true;
 };
 
-const copyPhysicsToMeshes = () => {
-  dice.forEach(({ mesh, body }) => {
-    mesh.position.set(body.position.x, body.position.y, body.position.z);
-    mesh.quaternion.set(body.quaternion.x, body.quaternion.y, body.quaternion.z, body.quaternion.w);
+// Places both dice at the pose of a recorded frame, blending between neighbouring frames.
+const applyTake = (take: Take, elapsed: number) => {
+  const frame = Math.min(elapsed / FRAME_MS, TAKE_FRAMES - 1);
+  const i = Math.floor(frame);
+  const t = frame - i;
+  const j = Math.min(i + 1, TAKE_FRAMES - 1);
+
+  dice.forEach((mesh, index) => {
+    const a: Pose = take.frames[i][index];
+    const b: Pose = take.frames[j][index];
+
+    mesh.position.set(lerp(a.x, b.x, t), lerp(a.y, b.y, t), lerp(a.z, b.z, t));
+    mesh.quaternion.slerpQuaternions(
+      new Quaternion(a.qx, a.qy, a.qz, a.qw),
+      new Quaternion(b.qx, b.qy, b.qz, b.qw),
+      t,
+    );
   });
 };
 
 // Captures where each die is now and where it must end up, keeping its current heading so it doesn't spin back.
 const beginTail = (current: Roll) => {
-  const tail: Tail = {
-    from: dice.map((die) => die.mesh.quaternion.clone()),
-    fromPos: dice.map((die) => die.mesh.position.clone()),
-    to: dice.map((die, index) => restQuaternion(current.values[index], headingOf(die.mesh.quaternion))),
-    toPos: dice.map((_die, index) => restPosition(index)),
+  current.tail = {
+    from: dice.map((mesh) => mesh.quaternion.clone()),
+    fromPos: dice.map((mesh) => mesh.position.clone()),
+    to: dice.map((mesh, index) => restQuaternion(current.values[index], headingOf(mesh.quaternion))),
+    toPos: dice.map((_mesh, index) => restPosition(index)),
   };
-
-  current.tail = tail;
 };
 
-const stepTail = (current: Roll, t: number) => {
-  const tail = current.tail;
-
-  if (!tail) {
-    return;
-  }
-
+const stepTail = (tail: Tail, t: number) => {
   const eased = 1 - Math.pow(1 - t, 3);
 
-  dice.forEach((die, index) => {
-    die.mesh.position.lerpVectors(tail.fromPos[index], tail.toPos[index], eased);
-    die.mesh.quaternion.slerpQuaternions(tail.from[index], tail.to[index], eased);
+  dice.forEach((mesh, index) => {
+    mesh.position.lerpVectors(tail.fromPos[index], tail.toPos[index], eased);
+    mesh.quaternion.slerpQuaternions(tail.from[index], tail.to[index], eased);
   });
 };
 
@@ -163,21 +154,23 @@ const updateRoll = (dtMs: number) => {
   current.elapsed += dtMs;
 
   if (current.elapsed <= PHYSICS_MS) {
-    physics.step(PHYSICS_STEP, dtMs / 1000, 3);
-    copyPhysicsToMeshes();
+    applyTake(current.take, current.elapsed);
     return;
   }
 
   if (!current.tail) {
     beginTail(current);
+    // The result is shown as the dice start to settle, before they have stopped.
+    showResult(current.values);
   }
 
   const t = Math.min((current.elapsed - PHYSICS_MS) / TAIL_MS, 1);
 
-  stepTail(current, t);
+  if (current.tail) {
+    stepTail(current.tail, t);
+  }
 
   if (t >= 1) {
-    showResult(current.values);
     roll = null;
     button.disabled = false;
   }
