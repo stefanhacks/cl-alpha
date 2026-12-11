@@ -14,8 +14,9 @@ const SUBSTEPS = 2;
 const STEP = 1 / 60 / SUBSTEPS;
 // A throw that hasn't come to rest by then is discarded.
 const MAX_FRAMES = 240;
-const SPEED_MIN = 16;
-const SPEED_MAX = 22;
+// Scaled to the tray: a few die widths across, so the dice reach a wall without rattling around it.
+const SPEED_MIN = 8;
+const SPEED_MAX = 11;
 const LIFT_MIN = 2;
 const LIFT_MAX = 5;
 const SPIN = 20;

@@ -22,7 +22,7 @@ const FOV = 35;
 // The camera looks down at the table from this angle above the horizontal.
 const CAMERA_ELEVATION = (60 * Math.PI) / 180;
 // How many die widths fit across the short side of the screen. Higher means smaller dice.
-const VIEW_DICE = 9;
+const VIEW_DICE = 4.5;
 // Walls sit this far inside the visible edges, so a die against one is still fully on screen.
 const TRAY_MARGIN = 0.2;
 // Before each throw the dice are picked up from where they lie and brought to the middle of the table.
@@ -134,15 +134,19 @@ const dice = [-1, 1].map((side) => {
 });
 
 // Where the dice are held just before the throw: side by side over the middle, in a random orientation.
+// They line up along the tray's longer side, since a portrait tray is too narrow for them across.
 const gatherPoses = () => {
   const center = trayCenter();
+  const alongX = tray.maxX - tray.minX >= tray.maxZ - tray.minZ;
 
   return [-1, 1].map((side) => {
     const q = new Quaternion().setFromEuler(
       new Euler(Math.random() * Math.PI * 2, Math.random() * Math.PI * 2, Math.random() * Math.PI * 2),
     );
+    const x = center.x + (alongX ? side * GATHER_GAP : 0);
+    const z = center.z + (alongX ? 0 : side * GATHER_GAP);
 
-    return { x: center.x + side * GATHER_GAP, y: GATHER_HEIGHT, z: center.z, qx: q.x, qy: q.y, qz: q.z, qw: q.w };
+    return { x, y: GATHER_HEIGHT, z, qx: q.x, qy: q.y, qz: q.z, qw: q.w };
   });
 };
 
