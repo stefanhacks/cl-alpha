@@ -1,9 +1,8 @@
-// DOM overlay in the top-left corner: the result text, the Roll button and the outcome controls
-// (Random, a value per die, Shake to roll, Pin dice in place). Built in code so there's no markup to keep in sync.
-// It knows nothing about rolling: main.ts reads the controls through the returned API and wires the events,
-// and shake.ts drives the Shake to roll checkbox through `shake`.
+// DOM overlay: the Roll button, centred at the bottom, and the controls panel in the top-left corner
+// (Forced result: Random or a chosen value per die; Pin dice in place). Built in code so there's no markup
+// to keep in sync; the look lives in style.css. It knows nothing about rolling: main.ts reads the controls
+// through the returned API and wires the events.
 // Public API: `Panel`, `createPanel`.
-import type { ShakeSwitch } from "./shake";
 
 export type Panel = {
   onRoll: (listener: () => void) => void;
@@ -12,100 +11,91 @@ export type Panel = {
   isRandom: () => boolean;
   pickedValues: () => number[];
   isPinned: () => boolean;
-  setText: (text: string) => void;
-  showResult: (values: number[]) => void;
-  shake: ShakeSwitch;
 };
 
-// Appends the panel to the page. Call it after createStage, so the panel sits above the canvas.
+const element = <K extends keyof HTMLElementTagNameMap>(tag: K, className = "") => {
+  const node = document.createElement(tag);
+
+  node.className = className;
+  return node;
+};
+
+// One option of the Random / Choose segmented control: a radio input styled as a segment.
+const segment = (text: string, value: string, checked: boolean) => {
+  const label = element("label", "segment");
+  const input = element("input");
+  const caption = element("span");
+
+  input.type = "radio";
+  input.name = "forced-result";
+  input.value = value;
+  input.checked = checked;
+  caption.textContent = text;
+  label.append(input, caption);
+  return { label, input };
+};
+
+// Appends the panel and the Roll button to the page. Call it after createStage, so they sit above the canvas.
 export const createPanel = (): Panel => {
-  const panel = document.createElement("div");
-  const result = document.createElement("div");
-  const button = document.createElement("button");
+  const panel = element("div", "panel");
+  const button = element("button", "roll-button");
 
-  panel.style.cssText = "position:fixed;left:16px;top:16px;color:#eee;font:16px monospace;";
+  button.type = "button";
   button.textContent = "Roll";
-  button.style.cssText = "margin-top:12px;padding:8px 16px;font:16px monospace;";
-  result.textContent = "Press Roll";
 
-  // Outcome controls: random by default, or pick each die's value.
-  const controls = document.createElement("div");
-  const randomToggle = document.createElement("input");
-  const randomLabel = document.createElement("label");
-  const selects = [0, 1].map(() => {
-    const select = document.createElement("select");
+  // Forced result: random by default, or pick each die's value.
+  const forced = element("fieldset", "group");
+  const legend = element("legend", "group-title");
+  const segments = element("div", "segmented");
+  const random = segment("Random", "random", true);
+  const choose = segment("Choose", "choose", false);
+  const picks = element("div", "picks");
+  const selects = [1, 2].map((die) => {
+    const label = element("label", "pick");
+    const select = element("select");
 
     for (let value = 1; value <= 6; value++) {
       select.add(new Option(String(value), String(value)));
     }
 
-    select.style.cssText = "margin-left:8px;font:16px monospace;";
+    label.append(`Die ${die}`, select);
+    picks.append(label);
     return select;
   });
-  const shakeToggle = document.createElement("input");
-  const shakeLabel = document.createElement("label");
-  const pinToggle = document.createElement("input");
-  const pinLabel = document.createElement("label");
 
-  randomToggle.type = "checkbox";
-  randomToggle.checked = true;
-  randomLabel.append(randomToggle, " Random");
-  shakeToggle.type = "checkbox";
-  shakeLabel.append(shakeToggle, " Shake to roll");
+  legend.textContent = "Forced result";
+  segments.append(random.label, choose.label);
+  forced.append(legend, segments, picks);
+
+  // Pin dice in place: a checkbox styled as a switch.
+  const pin = element("label", "switch");
+  const pinToggle = element("input");
+
   pinToggle.type = "checkbox";
-  pinLabel.append(pinToggle, " Pin dice in place");
-  controls.style.cssText = "margin-top:12px;";
-  controls.append(
-    randomLabel,
-    selects[0],
-    selects[1],
-    document.createElement("br"),
-    shakeLabel,
-    document.createElement("br"),
-    pinLabel,
-  );
+  pinToggle.setAttribute("role", "switch");
+  pin.append(pinToggle, element("span", "switch-track"), "Pin dice in place");
 
-  // The value selects only apply when Random is off.
-  const syncSelects = () => {
+  // The value pickers only show (and apply) when Choose is on.
+  const syncPicks = () => {
+    picks.hidden = random.input.checked;
     selects.forEach((select) => {
-      select.disabled = randomToggle.checked;
+      select.disabled = random.input.checked;
     });
   };
 
-  syncSelects();
-  randomToggle.addEventListener("change", syncSelects);
-  panel.append(result, button, controls);
-  document.body.appendChild(panel);
+  syncPicks();
+  segments.addEventListener("change", syncPicks);
+  panel.append(forced, pin);
+  document.body.append(panel, button);
 
   return {
     onRoll: (listener) => button.addEventListener("click", listener),
     setRollEnabled: (enabled) => {
       button.disabled = !enabled;
+      button.textContent = enabled ? "Roll" : "Rolling…";
     },
-    isRandom: () => randomToggle.checked,
+    isRandom: () => random.input.checked,
     pickedValues: () => selects.map((select) => Number(select.value)),
     isPinned: () => pinToggle.checked,
-    setText: (text) => {
-      result.textContent = text;
-    },
-    showResult: (values) => {
-      const total = values.reduce((sum, v) => sum + v, 0);
-
-      result.textContent = `Result: ${values[0]} + ${values[1]} = ${total}`;
-    },
-    shake: {
-      isOn: () => shakeToggle.checked,
-      setOn: (on) => {
-        shakeToggle.checked = on;
-      },
-      onTurnOn: (listener) => {
-        shakeToggle.addEventListener("change", () => {
-          if (shakeToggle.checked) {
-            listener();
-          }
-        });
-      },
-      markUnsupported: () => shakeLabel.append(" (not supported here)"),
-    },
   };
 };

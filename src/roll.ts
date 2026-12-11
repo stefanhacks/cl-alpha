@@ -91,8 +91,9 @@ export type RollerOptions = {
   // Read at the start of each roll, so a resize applies from the next roll.
   tray: () => Tray;
   restCenter: () => Vector3;
-  // Called once per roll, just before the dice stop, with the values ordered left to right as they'll be shown.
-  onResult: (values: number[]) => void;
+  // Optional: called once per roll, just before the dice stop, with the values ordered left to right
+  // as they'll be shown.
+  onResult?: (values: number[]) => void;
   // Called when the dice have settled and a new roll can start.
   onDone: () => void;
 };
@@ -204,12 +205,12 @@ export const createRoller = ({ dice, tray, restCenter, onResult, onDone }: Rolle
 
     if (!current.shown && throwMs >= take.frames.length * FRAME_MS - RESULT_LEAD_MS) {
       current.shown = true;
-      // Ordered as the dice will sit once moved to the middle, so the text matches the table.
+      // Ordered as the dice will sit once moved to the middle, so the values match the table.
       const final = take.frames[take.frames.length - 1];
       // Pinned dice never move to the display spots, so they're read in the order they sit.
       const slots = current.pinned ? current.from : presentPoses(final);
 
-      onResult(slotOrder(slots).map((index) => take.faces[index]));
+      onResult?.(slotOrder(slots).map((index) => take.faces[index]));
     }
 
     if (stepThrow(take, throwMs)) {
