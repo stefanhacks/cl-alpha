@@ -19,8 +19,8 @@ Every device shows the same recorded motion; nothing is simulated live on screen
 | `src/main.ts` | Entry point: wires the modules below and runs the frame loop. |
 | `src/scene.ts` | Renderer, scene, lights, camera, and the tray (walled area fitted to the visible table). |
 | `src/roll.ts` | The two dice meshes and the roll state machine (search, lift, throw, present). |
-| `src/ui.ts` | DOM panel: result text, Roll button, Random/value pickers, Shake and Pin toggles. |
-| `src/shake.ts` | Shake to roll via the device motion sensor. |
+| `src/ui.ts` | DOM overlay: Roll button (bottom centre) and controls panel (Forced result: Random or a value per die; Pin dice in place). Styles in `src/style.css`. |
+| `src/shake.ts` | Shake to roll via the device motion sensor: always on where available (iOS asks on the first tap). |
 | `src/dice/die.ts` | Die mesh (loaded from `src/assets/die.glb`), face table (value ↔ side), and rotation helpers (rest, squared, relabel turn). |
 | `src/assets/` | The die model and `CREDITS.md` for it. |
 | `src/dice/physics.ts` | cannon-es world for one simulated throw: table, walls, dice bodies, materials. |

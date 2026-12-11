@@ -1,5 +1,6 @@
 // The 3D stage: renderer, scene, lights, table, and a camera placed so the dice look the same size on any screen.
 // It also owns the tray (the walled area the dice are thrown in, fitted to what's visible) and the rest centre.
+// The table cloth and the shade near the bottom of the screen come from felt.ts.
 // main.ts creates the stage once and calls `resize` on window resize; roll.ts reads `tray` and `restCenter`.
 // Public API: `Stage`, `createStage`.
 import {
@@ -7,7 +8,6 @@ import {
   Color,
   DirectionalLight,
   Mesh,
-  MeshStandardMaterial,
   PerspectiveCamera,
   PlaneGeometry,
   Scene,
@@ -16,6 +16,7 @@ import {
 } from "three";
 import { DIE_SIZE } from "./dice/die";
 import type { Tray } from "./dice/physics";
+import { createFeltMaterial, createFeltShade, FELT_BACKGROUND } from "./felt";
 
 const MAX_RESOLUTION = 2;
 const FOV = 35;
@@ -27,6 +28,8 @@ const VIEW_DICE = 5;
 const TRAY_MARGIN = 0.2;
 // The dice rest, lift and are shown this far below the middle of the table, away from the panel.
 const REST_OFFSET = 0.6;
+// Side of the square table plane, in world units.
+const TABLE_SIZE = 400;
 
 export type Stage = {
   scene: Scene;
@@ -49,7 +52,7 @@ export const createStage = (): Stage => {
 
   const scene = new Scene();
 
-  scene.background = new Color("#1e1e1e");
+  scene.background = new Color(FELT_BACKGROUND);
 
   const camera = new PerspectiveCamera(FOV, window.innerWidth / window.innerHeight, 0.1, 500);
 
@@ -60,10 +63,17 @@ export const createStage = (): Stage => {
   sun.position.set(3, 8, 4);
   scene.add(sun);
 
-  const table = new Mesh(new PlaneGeometry(400, 400), new MeshStandardMaterial({ color: 0x2a2a2a }));
+  const table = new Mesh(
+    new PlaneGeometry(TABLE_SIZE, TABLE_SIZE),
+    createFeltMaterial(renderer.capabilities.getMaxAnisotropy(), TABLE_SIZE),
+  );
 
   table.rotation.x = -Math.PI / 2;
   scene.add(table);
+
+  const shade = createFeltShade();
+
+  scene.add(shade.mesh);
 
   let tray: Tray = { minX: -1, maxX: 1, minZ: -1, maxZ: 1 };
 
@@ -85,6 +95,7 @@ export const createStage = (): Stage => {
     camera.lookAt(0, 0, 0);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
+    shade.fit(camera);
 
     // The view narrows toward the bottom of the screen (nearer the camera), so the bottom corners set the width.
     const bottomLeft = groundAt(-1, -1);

@@ -1,5 +1,5 @@
 // Entry point: builds the stage (scene.ts), the dice and roller (roll.ts), the panel (ui.ts) and
-// shake to roll (shake.ts), wires them together, and runs the frame loop. No logic of its own beyond that.
+// shake to roll (shake.ts), wires them together (Roll button, Space key, shake), and runs the frame loop.
 import "./style.css";
 import { loadDieMesh } from "./dice/die";
 import { createRoller, createDice, randomFace } from "./roll";
@@ -18,7 +18,6 @@ const roller = createRoller({
   dice,
   tray: stage.tray,
   restCenter: stage.restCenter,
-  onResult: panel.showResult,
   onDone: () => panel.setRollEnabled(true),
 });
 
@@ -30,12 +29,27 @@ const startRoll = () => {
   const values = panel.isRandom() ? [randomFace(), randomFace()] : panel.pickedValues();
 
   roller.start(values, panel.isPinned());
-  panel.setText("Rolling...");
   panel.setRollEnabled(false);
 };
 
 panel.onRoll(startRoll);
-setupShakeToRoll(panel.shake, startRoll);
+
+// Space rolls too, except while a form control (the pickers, the Pin switch) has focus, so they keep their keys.
+// preventDefault stops the page scrolling and a focused Roll button from also being clicked by the same press.
+window.addEventListener("keydown", (event) => {
+  const target = event.target as HTMLElement | null;
+
+  if (event.code !== "Space" || target?.closest("input, select, textarea")) {
+    return;
+  }
+
+  event.preventDefault();
+
+  if (!event.repeat) {
+    startRoll();
+  }
+});
+setupShakeToRoll(startRoll);
 
 // A resize mid-roll keeps the throw already found; the new tray applies from the next roll.
 window.addEventListener("resize", stage.resize);

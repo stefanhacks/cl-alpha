@@ -1,7 +1,8 @@
-// Shake to roll: when the switch (the panel's checkbox, see ui.ts) is on, a hard shake of the device calls
+// Shake to roll: always on where the device motion sensor can be used; a hard shake of the device calls
 // `onShake`. main.ts passes its roll starter, which ignores shakes while a roll is playing.
-// Uses the device motion sensor. iOS needs a permission prompt, which must come from a tap (the checkbox).
-// Public API: `ShakeSwitch`, `setupShakeToRoll`.
+// iOS needs a permission prompt, which must come from a tap: it's asked once, on the first tap anywhere on the
+// page (the Roll button included). If the sensor is missing or access is denied, shake stays silently off.
+// Public API: `setupShakeToRoll`.
 
 // How far the measured acceleration must stray from gravity, in m/s².
 const SHAKE_THRESHOLD = 18;
@@ -9,60 +10,50 @@ const SHAKE_THRESHOLD = 18;
 const SHAKE_COOLDOWN_MS = 1200;
 const GRAVITY = 9.81;
 
-// The on/off control for shake to roll.
-export type ShakeSwitch = {
-  isOn: () => boolean;
-  setOn: (on: boolean) => void;
-  // Called when the user turns it on (not when `setOn` does).
-  onTurnOn: (listener: () => void) => void;
-  // Tells the user this browser has no motion sensor API.
-  markUnsupported: () => void;
-};
+type MotionPermission = { requestPermission?: () => Promise<string> };
 
-// Resolves true if motion events may be used. Only iOS Safari has (and needs) `requestPermission`.
-const requestMotionAccess = async() => {
-  const motion = DeviceMotionEvent as unknown as { requestPermission?: () => Promise<string> };
-
-  if (!motion.requestPermission) {
-    return true;
+export const setupShakeToRoll = (onShake: () => void) => {
+  if (typeof DeviceMotionEvent === "undefined") {
+    return;
   }
 
-  return (await motion.requestPermission()) === "granted";
-};
-
-export const setupShakeToRoll = (toggle: ShakeSwitch, onShake: () => void) => {
   let lastShake = 0;
 
-  // The switch stays on only if motion access is granted.
-  toggle.onTurnOn(() => {
-    if (typeof DeviceMotionEvent === "undefined") {
-      toggle.setOn(false);
-      toggle.markUnsupported();
-      return;
-    }
+  const listen = () => {
+    window.addEventListener("devicemotion", (event) => {
+      const accel = event.accelerationIncludingGravity;
 
-    requestMotionAccess()
-      .then((granted) => {
-        toggle.setOn(granted);
+      if (!accel) {
+        return;
+      }
+
+      const magnitude = Math.hypot(accel.x ?? 0, accel.y ?? 0, accel.z ?? 0);
+      const now = performance.now();
+
+      if (Math.abs(magnitude - GRAVITY) > SHAKE_THRESHOLD && now - lastShake > SHAKE_COOLDOWN_MS) {
+        lastShake = now;
+        onShake();
+      }
+    });
+  };
+
+  // Only iOS Safari has (and needs) `requestPermission`; everywhere else events just arrive.
+  const motion = DeviceMotionEvent as unknown as MotionPermission;
+
+  if (!motion.requestPermission) {
+    listen();
+    return;
+  }
+
+  // `click` counts as a user gesture on iOS (a touch `pointerdown` doesn't). Capture runs it before the
+  // Roll button's own handler, so the first Roll tap asks too.
+  window.addEventListener("click", () => {
+    motion.requestPermission?.()
+      .then((state) => {
+        if (state === "granted") {
+          listen();
+        }
       })
-      .catch(() => {
-        toggle.setOn(false);
-      });
-  });
-
-  window.addEventListener("devicemotion", (event) => {
-    const accel = event.accelerationIncludingGravity;
-
-    if (!toggle.isOn() || !accel) {
-      return;
-    }
-
-    const magnitude = Math.hypot(accel.x ?? 0, accel.y ?? 0, accel.z ?? 0);
-    const now = performance.now();
-
-    if (Math.abs(magnitude - GRAVITY) > SHAKE_THRESHOLD && now - lastShake > SHAKE_COOLDOWN_MS) {
-      lastShake = now;
-      onShake();
-    }
-  });
+      .catch(() => undefined);
+  }, { once: true, capture: true });
 };
