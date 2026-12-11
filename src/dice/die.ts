@@ -1,8 +1,8 @@
 // The die itself: its mesh, which value sits on which face, and orientation maths for face-up values.
 // Used by the app to build and pose die meshes, and by `throw.ts` to read and change throw results.
 // The mesh is `assets/die.glb` (credits in `assets/CREDITS.md`): a unit cube centred on its origin, pips modelled.
-// Public API: `DIE_SIZE`, `loadDieMesh`, `restQuaternion`, `squaredQuaternion`, `valueUpFor`, `upInDieFrame`,
-// `relabelTurn`.
+// Public API: `DIE_SIZE`, `FLAT_REACH`, `loadDieMesh`, `restQuaternion`, `squaredQuaternion`, `valueUpFor`,
+// `upInDieFrame`, `relabelTurn`.
 import { Mesh, Quaternion, Vector3, type BufferGeometry, type Material } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -10,6 +10,8 @@ import dieModelUrl from "../assets/die.glb?url";
 
 // Edge length of a die in world units. Every other size in `src/dice/` is scaled to it.
 export const DIE_SIZE = 1;
+// How far a die lying flat reaches sideways from its centre at most (turned 45°): half its face diagonal.
+export const FLAT_REACH = DIE_SIZE * Math.SQRT1_2;
 
 // World up; the table is the y = 0 plane.
 const UP = new Vector3(0, 1, 0);

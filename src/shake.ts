@@ -42,6 +42,7 @@ export const setupShakeToRoll = (onShake: () => void) => {
 
   if (!motion.requestPermission) {
     listen();
+
     return;
   }
 

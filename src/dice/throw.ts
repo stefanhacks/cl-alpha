@@ -4,11 +4,11 @@
 // 2. `searchThrow` simulates throws off-screen with cannon-es (shared random heading, per-die speed, lift and
 //    random spin) and records one `Pose` per die every 1/60 s frame until both dice sleep. The heading is
 //    drawn among those that leave room to fly `MIN_BLEND_FRAMES` frames before a wall, so on a narrow
-//    portrait tray the dice are thrown along its length. A throw is
-//    rejected when a die doesn't end flat, no die hit a wall at speed, or a die touched anything within
-//    `MIN_BLEND_FRAMES` frames; those two rules are dropped after `RELAX_AFTER` attempts. Frames at the end
-//    where nothing visibly moves (the dice still have to fall asleep) are cut, and a throw still moving
-//    after `MAX_PLAY_FRAMES` (a die leaning on a wall slides down slowly) is always rejected.
+//    portrait tray the dice are thrown along its length. Frames at the end where nothing visibly moves
+//    (the dice still have to fall asleep) are cut. A throw is rejected when a die doesn't end flat, or it
+//    still moves after `MAX_PLAY_FRAMES` (a die leaning on a wall slides down slowly). Until `RELAX_AFTER`
+//    attempts it is also rejected when no die hit a wall at speed, or a die touched anything within
+//    `MIN_BLEND_FRAMES` frames.
 // 3. `relabelThrow` gives each die the smallest of the cube's 24 self-rotations (`relabelTurn`) that puts
 //    the wanted value on the face that landed up, trying both orders of the value pair and keeping the
 //    cheaper. The turn is blended in linearly over the first frames of flight, finishing before the die's
@@ -17,7 +17,7 @@
 // Public API: `FRAME_MS`, `Throw`, `searchThrow`, `ThrowSearch`, `relabelThrow`.
 import { Body } from "cannon-es";
 import { Quaternion, Vector3 } from "three";
-import { DIE_SIZE, relabelTurn, upInDieFrame, valueUpFor } from "./die";
+import { DIE_SIZE, FLAT_REACH, relabelTurn, upInDieFrame, valueUpFor } from "./die";
 import { createDiceWorld, type Tray } from "./physics";
 import { poseOf, quaternionOf, turnedPose, type Pose } from "./pose";
 
@@ -30,7 +30,7 @@ export type Throw = { frames: Pose[][]; faces: number[]; firstContact: number[] 
 export const FRAME_MS = 1000 / 60;
 // Physics substeps per recorded frame, and the resulting step in seconds.
 const SUBSTEPS = 2;
-const STEP_SECONDS = 1 / 60 / SUBSTEPS;
+const STEP_SECONDS = FRAME_MS / 1000 / SUBSTEPS;
 // A throw that still moves after this many frames (2 s) is rejected, even in a relaxed search: it only
 // rejects a few percent of throws, and the slow ones look like the dice hang before landing.
 const MAX_PLAY_FRAMES = 120;
@@ -58,8 +58,6 @@ const FLICK_SPIN_MAX = 37;
 const BLEND_FRAMES = 12;
 // Throws where a die touches something sooner than this (frames) are skipped: the turn would show.
 const MIN_BLEND_FRAMES = 6;
-// How far a die reaches sideways from its centre at most while flat (a die turned 45°), in world units.
-const FLAT_REACH = 0.71;
 // Headings drawn per attempt to find one with room to fly; the roomiest is used if none has enough.
 const HEADING_TRIES = 24;
 
@@ -67,7 +65,7 @@ const HEADING_TRIES = 24;
 // when it slides into it.
 const HIT_SPEED = 2;
 // At least one die should hit a wall, and stay in the air long enough for the blend. After this many
-// attempts, any throw that ends flat is taken, so a roll can never stall.
+// attempts, any throw that ends flat within `MAX_PLAY_FRAMES` is taken, so a roll can never stall.
 const RELAX_AFTER = 30;
 // Resting flat: centre height within this of DIE_SIZE / 2 (world units), and the up axis in die space at
 // least this close to a face normal (largest absolute component).
@@ -135,7 +133,7 @@ const restsFlat = (pose: Pose) => {
 };
 
 // One throw attempt from `start` (one pose per die). Returns null when it is rejected. `strict` adds the
-// wall-bounce and minimum-airtime rules on top of the always-on "ends flat" rule.
+// wall-bounce and minimum-airtime rules on top of the always-on "ends flat" and `MAX_PLAY_FRAMES` rules.
 const simulateThrow = (tray: Tray, start: Pose[], strict: boolean): Throw | null => {
   const { world, dice, walls } = createDiceWorld(tray, start.length);
   // Both dice are tossed in the same direction; only their speed and height vary.
