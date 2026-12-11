@@ -21,18 +21,20 @@ const FOV = 35;
 // The camera looks down at the table from this angle above the horizontal.
 const CAMERA_ELEVATION = (60 * Math.PI) / 180;
 // How many die widths fit across the short side of the screen. Higher means smaller dice.
-const VIEW_DICE = 4.5;
+const VIEW_DICE = 5;
 // Walls sit this far inside the visible edges, so a die against one is still fully on screen.
 const TRAY_MARGIN = 0.2;
 // Before each throw the dice lift a little where they are, then spin in place onto their throw orientation.
 const LIFT_MS = 250;
 const LIFT_HEIGHT = 0.6;
 const SPIN_MS = 1000;
-// The spin speeds up the whole time and hands off to the flick at full speed: 2 turns end at about 25 rad/s,
-// about 24° a frame. Past 45° a frame a cube looks like it spins backwards, so more turns won't read faster.
-const SPIN_TURNS = 2;
-// Rate the spin ends at (radians per second): twice its average, since the angle grows with time squared.
-const SPIN_END_SPEED = (2 * SPIN_TURNS * Math.PI * 2) / (SPIN_MS / 1000);
+// The spin speeds up over SPIN_RAMP_MS, then keeps full speed and hands off to the flick at it. 5 turns give
+// about 37 rad/s, 35° a frame. Past 45° a frame a cube looks like it spins backwards, so keep below that.
+const SPIN_TURNS = 5;
+const SPIN_RAMP_MS = 300;
+const SPIN_RAMP = SPIN_RAMP_MS / SPIN_MS;
+// Full speed (radians per second): the turns are covered in the spin time, minus half the ramp.
+const SPIN_END_SPEED = (SPIN_TURNS * Math.PI * 2) / ((SPIN_MS / 1000) * (1 - SPIN_RAMP / 2));
 // Held dice end the spin face up and nearly square, turned by up to this much so they don't look placed.
 const HOLD_YAW = 0.4;
 // Half the distance between the spinning dice: wide enough that they can't pass through each other.
@@ -67,7 +69,9 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 const easeSine = (t: number) => (1 - Math.cos(Math.PI * t)) / 2;
-const easeIn = (t: number) => t * t;
+// Share of the spin's turns done at time t (0 to 1): speed grows evenly during the ramp, then stays constant.
+const spinProgress = (t: number) =>
+  (t < SPIN_RAMP ? (t * t) / (2 * SPIN_RAMP) : t - SPIN_RAMP / 2) / (1 - SPIN_RAMP / 2);
 
 const poseOf = (mesh: Mesh): Pose => ({
   x: mesh.position.x,
@@ -289,12 +293,13 @@ const applyPose = (mesh: Mesh, a: Pose, b: Pose, t: number) => {
 };
 
 // Lift: each die rises to its hold spot, keeping its orientation. Spin: it turns in place onto the hold
-// orientation. The extra spin is whole turns, so it starts seamlessly, and it only speeds up, ending at
-// SPIN_END_SPEED around its axis. The turn onto the hold orientation eases in and out, so it adds no speed at the end.
+// orientation. The extra spin is whole turns, so it starts seamlessly, and it speeds up, then holds
+// SPIN_END_SPEED around its axis until the flick. The turn onto the hold orientation eases in and out,
+// so it adds no speed at the end.
 const stepHold = (current: Roll) => {
   const spinT = Math.min(Math.max((current.elapsed - LIFT_MS) / SPIN_MS, 0), 1);
   const settled = easeSine(spinT);
-  const spun = easeIn(spinT);
+  const spun = spinProgress(spinT);
   const liftT = easeOut(Math.min(current.elapsed / LIFT_MS, 1));
 
   dice.forEach((mesh, index) => {
