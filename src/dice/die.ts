@@ -1,0 +1,83 @@
+import { BoxGeometry, CanvasTexture, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from "three";
+
+export const DIE_SIZE = 1;
+
+const TEXTURE_PX = 256;
+const PIP_RADIUS = 0.09;
+const UP = new Vector3(0, 1, 0);
+
+type Face = { value: number; normal: Vector3 };
+
+// Same order as BoxGeometry's material groups: +X, -X, +Y, -Y, +Z, -Z. Opposite faces always sum to 7.
+const FACES: Face[] = [
+  { value: 1, normal: new Vector3(1, 0, 0) },
+  { value: 6, normal: new Vector3(-1, 0, 0) },
+  { value: 2, normal: new Vector3(0, 1, 0) },
+  { value: 5, normal: new Vector3(0, -1, 0) },
+  { value: 3, normal: new Vector3(0, 0, 1) },
+  { value: 4, normal: new Vector3(0, 0, -1) },
+];
+
+// Pip positions as fractions of the face, from the top-left corner.
+const PIPS: Record<number, [number, number][]> = {
+  1: [[0.5, 0.5]],
+  2: [[0.25, 0.25], [0.75, 0.75]],
+  3: [[0.25, 0.25], [0.5, 0.5], [0.75, 0.75]],
+  4: [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]],
+  5: [[0.25, 0.25], [0.75, 0.25], [0.5, 0.5], [0.25, 0.75], [0.75, 0.75]],
+  6: [[0.25, 0.25], [0.75, 0.25], [0.25, 0.5], [0.75, 0.5], [0.25, 0.75], [0.75, 0.75]],
+};
+
+const faceFor = (value: number) => {
+  const face = FACES.find((f) => f.value === value);
+
+  if (!face) {
+    throw new Error(`No die face for value ${value}`);
+  }
+
+  return face;
+};
+
+const faceTexture = (value: number) => {
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+
+  canvas.width = TEXTURE_PX;
+  canvas.height = TEXTURE_PX;
+
+  if (!ctx) {
+    throw new Error("2D canvas is not available");
+  }
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, TEXTURE_PX, TEXTURE_PX);
+  ctx.fillStyle = "#111111";
+
+  for (const [x, y] of PIPS[value]) {
+    ctx.beginPath();
+    ctx.arc(x * TEXTURE_PX, y * TEXTURE_PX, PIP_RADIUS * TEXTURE_PX, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  return new CanvasTexture(canvas);
+};
+
+export const createDieMesh = () => {
+  const materials = FACES.map((f) => new MeshStandardMaterial({ map: faceTexture(f.value), roughness: 0.35 }));
+
+  return new Mesh(new BoxGeometry(DIE_SIZE, DIE_SIZE, DIE_SIZE), materials);
+};
+
+// Orientation where the given value's face points straight up, turned around the vertical axis by `yaw`.
+export const restQuaternion = (value: number, yaw: number) => {
+  const align = new Quaternion().setFromUnitVectors(faceFor(value).normal, UP);
+
+  return new Quaternion().setFromAxisAngle(UP, yaw).multiply(align);
+};
+
+// Heading of the die's local +X axis around the vertical axis.
+export const headingOf = (q: Quaternion) => {
+  const forward = new Vector3(1, 0, 0).applyQuaternion(q);
+
+  return Math.atan2(-forward.z, forward.x);
+};

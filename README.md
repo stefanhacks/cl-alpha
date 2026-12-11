@@ -1,6 +1,6 @@
 # cl-alpha
 
-Browser game client built with Vite, TypeScript and Pixi.js (the only runtime dependency).
+Browser dice roller built with Vite, TypeScript, Three.js and cannon-es.
 
 ## Requirements
 
