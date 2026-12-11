@@ -15,11 +15,11 @@ export type Throw = { frames: Pose[][]; faces: number[]; firstContact: number[] 
 export const FRAME_MS = 1000 / 60;
 const SUBSTEPS = 2;
 const STEP = 1 / 60 / SUBSTEPS;
-// A throw that hasn't come to rest by then is discarded. Long enough for the strongest toss setting.
+// A throw that hasn't come to rest by then is discarded.
 const MAX_FRAMES = 360;
 // Scaled to the tray: a few die widths across, so the dice reach a wall without rattling around it.
-const SPEED_MIN = 11;
-const SPEED_MAX = 15;
+const SPEED_MIN = 5.5;
+const SPEED_MAX = 7.5;
 const LIFT_MIN = 2;
 const LIFT_MAX = 5;
 // Spin given by the flick, in radians per second. Above about 45 rad/s (45° a frame) a cube looks like it
@@ -61,7 +61,7 @@ const restsFlat = (pose: Pose) => {
   return Math.abs(pose.y - DIE_SIZE / 2) < FLAT_TOLERANCE && upness > UPRIGHT_MIN;
 };
 
-const simulate = (tray: Tray, start: Pose[], toss: number, strict: boolean): Throw | null => {
+const simulate = (tray: Tray, start: Pose[], strict: boolean): Throw | null => {
   const { world, dice, walls } = createDiceWorld(tray, start.length);
   // Both dice are tossed in the same direction; only their speed and height vary.
   const heading = Math.random() * Math.PI * 2;
@@ -71,7 +71,7 @@ const simulate = (tray: Tray, start: Pose[], toss: number, strict: boolean): Thr
 
   dice.forEach((body, index) => {
     const pose = start[index];
-    const speed = random(SPEED_MIN, SPEED_MAX) * toss;
+    const speed = random(SPEED_MIN, SPEED_MAX);
 
     body.position.set(pose.x, pose.y, pose.z);
     body.quaternion.set(pose.qx, pose.qy, pose.qz, pose.qw);
@@ -118,8 +118,7 @@ const simulate = (tray: Tray, start: Pose[], toss: number, strict: boolean): Thr
 
 // Call `step` every frame; it simulates throws for up to `budgetMs` and returns the first clean one.
 // Any face can be the result: relabelThrow turns it into the chosen one.
-// `toss` scales the throw speed: 1 is the default strength.
-export const searchThrow = (tray: Tray, start: Pose[], toss = 1) => {
+export const searchThrow = (tray: Tray, start: Pose[]) => {
   let found: Throw | null = null;
   let attempts = 0;
 
@@ -128,7 +127,7 @@ export const searchThrow = (tray: Tray, start: Pose[], toss = 1) => {
       const end = performance.now() + budgetMs;
 
       while (!found && performance.now() < end) {
-        found = simulate(tray, start, toss, attempts < RELAX_AFTER);
+        found = simulate(tray, start, attempts < RELAX_AFTER);
         attempts += 1;
       }
 

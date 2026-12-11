@@ -29,9 +29,6 @@ const TRAY_MARGIN = 0.2;
 const LIFT_MS = 250;
 const LIFT_HEIGHT = 0.6;
 
-// Tuning knobs, changed from the panel. Read when a roll starts, so a change applies from the next roll.
-const settings = { toss: 1 };
-
 // Half the distance between the lifted dice: wide enough that they can't overlap at any orientation.
 const HOLD_GAP = 0.9;
 // How far a lifted die reaches sideways at most (a die turned 45° flat): keeps it inside a narrow portrait tray.
@@ -237,36 +234,7 @@ const syncSelects = () => {
 
 syncSelects();
 randomToggle.addEventListener("change", syncSelects);
-// Tuning sliders for the knobs in `settings`.
-const tuning = document.createElement("div");
-
-const addKnob = (name: string, key: keyof typeof settings, min: number, max: number, step: number, unit: string) => {
-  const row = document.createElement("label");
-  const input = document.createElement("input");
-  const value = document.createElement("span");
-  const show = () => {
-    value.textContent = `${settings[key]}${unit}`;
-  };
-
-  input.type = "range";
-  input.min = String(min);
-  input.max = String(max);
-  input.step = String(step);
-  input.value = String(settings[key]);
-  input.style.cssText = "vertical-align:middle;margin:0 8px;width:120px;";
-  input.addEventListener("input", () => {
-    settings[key] = Number(input.value);
-    show();
-  });
-  row.style.cssText = "display:block;margin-top:6px;";
-  row.append(name, input, value);
-  show();
-  tuning.append(row);
-};
-
-tuning.style.cssText = "margin-top:12px;font:14px monospace;";
-addKnob("Toss ", "toss", 0.5, 2, 0.1, "x");
-panel.append(result, button, controls, tuning);
+panel.append(result, button, controls);
 document.body.appendChild(panel);
 
 let roll: Roll | null = null;
@@ -293,7 +261,7 @@ const startRoll = () => {
     from,
     to,
     pinned: pinToggle.checked,
-    search: searchThrow(tray, to, settings.toss),
+    search: searchThrow(tray, to),
     take: null,
     throwStart: null,
     shown: false,
