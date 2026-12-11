@@ -1,5 +1,4 @@
 // Choosing a throw that looks like pure physics but lands on a result picked in advance.
-//
 // How a roll works:
 // 1. The app picks the result first, then calls `searchThrow` from the dice's held poses.
 // 2. `searchThrow` simulates throws off-screen with cannon-es (shared random heading, per-die speed, lift and
@@ -10,9 +9,8 @@
 //    the wanted value on the face that landed up, trying both orders of the value pair and keeping the
 //    cheaper. The turn is blended in linearly over the first frames of flight, finishing before the die's
 //    first contact, while it spins fast, so it can't be seen. The playback then ends on the chosen values.
-//
-// Public API: `FRAME_MS`, `Throw`, `searchThrow`, `ThrowSearch`, `relabelThrow`.
 // Units: world units (a die is 1 wide), radians, seconds for physics, frames at 60 fps, ms for budgets.
+// Public API: `FRAME_MS`, `Throw`, `searchThrow`, `ThrowSearch`, `relabelThrow`.
 import { Body } from "cannon-es";
 import { Quaternion, Vector3 } from "three";
 import { DIE_SIZE, relabelTurn, upInDieFrame, valueUpFor } from "./die";
@@ -129,10 +127,8 @@ const simulateThrow = (tray: Tray, start: Pose[], strict: boolean): Throw | null
 };
 
 // Starts an incremental search for a clean throw from `start` (the held pose of each die) inside `tray`.
-// Returns:
-// - `step(budgetMs)`: call once per animation frame; simulates attempts for up to `budgetMs` ms of wall
-//   time and returns the found `Throw`, or null while still searching. Once found, keeps returning it.
-// - `attempts()`: how many throws have been simulated so far.
+// Returns `step(budgetMs)`: call once per animation frame; it simulates attempts for up to `budgetMs` ms of
+// wall time and returns the found `Throw`, or null while still searching. Once found, it keeps returning it.
 // The found throw can land on any faces: pass it to `relabelThrow` to get the chosen ones.
 export const searchThrow = (tray: Tray, start: Pose[]) => {
   let found: Throw | null = null;
@@ -149,7 +145,6 @@ export const searchThrow = (tray: Tray, start: Pose[]) => {
 
       return found;
     },
-    attempts: () => attempts,
   };
 };
 

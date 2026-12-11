@@ -1,9 +1,7 @@
 // The cannon-es world a throw is simulated in: a table, four walls around the tray, and the dice bodies.
-//
-// Public API: `Tray`, `DiceWorld`, `createDiceWorld`.
-//
 // Used only by `throw.ts`, which builds a new world per simulated throw and steps it off-screen.
 // Units: world units (a die is `DIE_SIZE` = 1 wide), seconds, mass 1 per die. The table is the y = 0 plane.
+// Public API: `Tray`, `DiceWorld`, `createDiceWorld`.
 import { Body, Box, ContactMaterial, Material, Plane, Vec3, World } from "cannon-es";
 import { DIE_SIZE } from "./die";
 

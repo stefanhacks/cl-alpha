@@ -2,9 +2,9 @@
 //   1. search:  a throw that lands well is searched for in small slices of frame time (dice/throw.ts),
 //               then relabelled so it lands on the chosen values. Nothing moves until it's found.
 //   2. lift:    each die rises a little where it is, keeping its orientation, to its hold spot.
-//   3. throw:   the found throw is played back frame by frame. The result is reported just before it ends.
+//   3. throw:   the found throw is played back frame by frame.
 //   4. present: the stopped dice slide flat to the middle of the table, squared to the camera.
-// main.ts starts rolls and calls `update` every frame; the panel (ui.ts) only hears back through the callbacks.
+// main.ts starts rolls and calls `update` every frame; the panel (ui.ts) only hears back through `onDone`.
 // Public API: `randomFace`, `createDice`, `RollerOptions`, `createRoller`.
 import { Vector3, type Mesh, type Scene } from "three";
 import { DIE_SIZE, restQuaternion, squaredQuaternion } from "./dice/die";
@@ -22,8 +22,6 @@ const HOLD_GAP = 0.9;
 const HOLD_REACH = 0.71;
 // Frame time given to the throw search on each frame until it finds one.
 const SEARCH_BUDGET_MS = 8;
-// The result appears this long before the dice stop.
-const RESULT_LEAD_MS = 300;
 // Once stopped, the dice slide flat to the middle of the table to show the result.
 const PRESENT_MS = 500;
 // Half the distance between the shown dice. Squared, they fit side by side even in a portrait tray.
@@ -45,8 +43,6 @@ type Roll = {
   take: Throw | null;
   // `elapsed` when the lift ended and the throw began. Null while lifting.
   throwStart: number | null;
-  // Whether the result has been reported.
-  shown: boolean;
   // Set once the throw has played out. Null until then.
   present: Present | null;
 };
@@ -70,9 +66,6 @@ const sideOf = (poses: Pose[], index: number) => {
   return (index === 0) === firstIsLeft ? -1 : 1;
 };
 
-// Die indices from left to right.
-const slotOrder = (poses: Pose[]) => poses.map((_pose, index) => index).sort((a, b) => poses[a].x - poses[b].x);
-
 // Adds two copies of `model` (see `loadDieMesh`) to the scene, 1 up, in their present spots around `restCenter`,
 // and returns their meshes.
 export const createDice = (scene: Scene, restCenter: Vector3, model: Mesh) =>
@@ -91,14 +84,11 @@ export type RollerOptions = {
   // Read at the start of each roll, so a resize applies from the next roll.
   tray: () => Tray;
   restCenter: () => Vector3;
-  // Optional: called once per roll, just before the dice stop, with the values ordered left to right
-  // as they'll be shown.
-  onResult?: (values: number[]) => void;
   // Called when the dice have settled and a new roll can start.
   onDone: () => void;
 };
 
-export const createRoller = ({ dice, tray, restCenter, onResult, onDone }: RollerOptions) => {
+export const createRoller = ({ dice, tray, restCenter, onDone }: RollerOptions) => {
   let roll: Roll | null = null;
 
   // Where the dice are held just before the throw: lifted over the middle, side by side, as they lay.
@@ -203,16 +193,6 @@ export const createRoller = ({ dice, tray, restCenter, onResult, onDone }: Rolle
     const take = current.take;
     const throwMs = current.elapsed - current.throwStart;
 
-    if (!current.shown && throwMs >= take.frames.length * FRAME_MS - RESULT_LEAD_MS) {
-      current.shown = true;
-      // Ordered as the dice will sit once moved to the middle, so the values match the table.
-      const final = take.frames[take.frames.length - 1];
-      // Pinned dice never move to the display spots, so they're read in the order they sit.
-      const slots = current.pinned ? current.from : presentPoses(final);
-
-      onResult?.(slotOrder(slots).map((index) => take.faces[index]));
-    }
-
     if (stepThrow(take, throwMs)) {
       const from = dice.map(poseOf);
 
@@ -241,7 +221,6 @@ export const createRoller = ({ dice, tray, restCenter, onResult, onDone }: Rolle
         search: searchThrow(tray(), to),
         take: null,
         throwStart: null,
-        shown: false,
         present: null,
       };
       // Usually done here, so the lift starts on the next frame.

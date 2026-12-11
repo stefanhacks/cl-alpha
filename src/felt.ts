@@ -186,7 +186,7 @@ const hash = (n: number) => {
 const weave = (ctx: CanvasRenderingContext2D) => {
   const image = ctx.getImageData(0, 0, TILE_PX, TILE_PX);
   const data = image.data;
-  // Different seeds for each noise, so they don't line up.
+  // Each noise hashes its own range of inputs (offset by multiples of `cells`), so they don't line up.
   const cells = TILE_PX * TILE_PX;
 
   for (let y = 0; y < TILE_PX; y++) {

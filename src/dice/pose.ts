@@ -1,8 +1,6 @@
 // Plain-data die poses, shared by the physics search (`throw.ts`) and the playback in the app.
-//
-// Public API: `Pose`, `poseOf`, `quaternionOf`, `turnedPose`.
-//
 // Poses are plain objects (no three.js or cannon-es instances) so throws can be stored and replayed cheaply.
+// Public API: `Pose`, `poseOf`, `quaternionOf`, `turnedPose`.
 import { Quaternion } from "three";
 
 // One die in one frame. `x`, `y`, `z`: centre position in world units (a die is 1 wide, the table is y = 0).
