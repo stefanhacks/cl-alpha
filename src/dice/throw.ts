@@ -2,7 +2,8 @@
 // How a roll works:
 // 1. The app picks the result first, then calls `searchThrow` from the dice's held poses.
 // 2. `searchThrow` simulates throws off-screen with cannon-es (shared random heading, per-die speed, lift and
-//    random spin) and records one `Pose` per die every 1/60 s frame until both dice sleep. A throw is
+//    random spin). The heading is drawn among those that leave room to fly `MIN_BLEND_FRAMES` frames before
+//    a wall, so on a narrow portrait tray the dice are thrown along its length and records one `Pose` per die every 1/60 s frame until both dice sleep. A throw is
 //    rejected when a die doesn't end flat, no die hit a wall at speed, or a die touched anything within
 //    `MIN_BLEND_FRAMES` frames; those two rules are dropped after `RELAX_AFTER` attempts. Frames at the end
 //    where nothing visibly moves (the dice still have to fall asleep) are cut, and a throw still moving
@@ -56,6 +57,10 @@ const FLICK_SPIN_MAX = 37;
 const BLEND_FRAMES = 12;
 // Throws where a die touches something sooner than this (frames) are skipped: the turn would show.
 const MIN_BLEND_FRAMES = 6;
+// How far a die reaches sideways from its centre at most while flat (a die turned 45°), in world units.
+const FLAT_REACH = 0.71;
+// Headings drawn per attempt to find one with room to fly; the roomiest is used if none has enough.
+const HEADING_TRIES = 24;
 
 // A wall touch only counts as a bounce when the die's horizontal speed is above this (world units/s), not
 // when it slides into it.
@@ -69,6 +74,39 @@ const FLAT_TOLERANCE = 0.05;
 const UPRIGHT_MIN = 0.98;
 
 const randomBetween = (min: number, max: number) => min + Math.random() * (max - min);
+
+// How far the die at `pose` can travel along `heading` before it reaches a wall, in world units.
+const roomAlong = (tray: Tray, pose: Pose, heading: number) => {
+  const dx = Math.cos(heading);
+  const dz = Math.sin(heading);
+  const toX = dx > 0 ? tray.maxX - FLAT_REACH - pose.x : pose.x - tray.minX - FLAT_REACH;
+  const toZ = dz > 0 ? tray.maxZ - FLAT_REACH - pose.z : pose.z - tray.minZ - FLAT_REACH;
+
+  return Math.min(toX / Math.abs(dx), toZ / Math.abs(dz));
+};
+
+// A random heading (radians, on the table) that lets every die in `start` fly at full speed for
+// `MIN_BLEND_FRAMES` frames before it reaches a wall. On a wide tray almost any heading does; on a narrow one
+// only those along its length. If none of the tries has enough room, the roomiest is used.
+const pickHeading = (tray: Tray, start: Pose[]) => {
+  const needed = (SPEED_MAX * MIN_BLEND_FRAMES * FRAME_MS) / 1000;
+  let best = { heading: 0, room: -Infinity };
+
+  for (let i = 0; i < HEADING_TRIES; i++) {
+    const heading = Math.random() * Math.PI * 2;
+    const room = Math.min(...start.map((pose) => roomAlong(tray, pose, heading)));
+
+    if (room >= needed) {
+      return heading;
+    }
+
+    if (room > best.room) {
+      best = { heading, room };
+    }
+  }
+
+  return best.heading;
+};
 
 // Whether two poses of the same die look the same on screen.
 const looksStill = (a: Pose, b: Pose) =>
@@ -101,7 +139,7 @@ const simulateThrow = (tray: Tray, start: Pose[], strict: boolean): Throw | null
   const { world, dice, walls } = createDiceWorld(tray, start.length);
   // Both dice are tossed in the same direction; only their speed and height vary.
   // Random draws happen in a fixed order: heading, then per die speed, lift, spin axis, spin rate.
-  const heading = Math.random() * Math.PI * 2;
+  const heading = pickHeading(tray, start);
   const wallHits = dice.map(() => 0);
   const firstContact = dice.map(() => -1);
   let frame = 0;
