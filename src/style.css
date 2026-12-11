@@ -7,10 +7,4 @@ body {
 
 body {
   overflow: hidden;
-  overscroll-behavior: none;
-}
-
-canvas {
-  display: block;
-  touch-action: none;
 }
