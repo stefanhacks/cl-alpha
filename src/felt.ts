@@ -1,5 +1,5 @@
 // The table cloth: a dark green poker felt drawn once on a canvas at startup, no image files.
-// One square tile holds a fine twill weave and a tone-on-tone jacquard pattern (diagonal bands forming a
+// One square tile holds a faint even grain and a tone-on-tone jacquard pattern (diagonal bands forming a
 // diamond lattice, a card suit in each diamond); the texture repeats it across the table.
 // scene.ts builds the table material from it and uses `FELT_BACKGROUND` behind the table.
 // Public API: `createFeltMaterial`, `FELT_BACKGROUND`.
@@ -20,15 +20,10 @@ const BAND_LINE_WIDTH = 3;
 const BAND_LINE_GAP = 9;
 // Suit height as a share of the diamond width.
 const SUIT_SIZE = 0.22;
-// Twill: diagonal ribs this many pixels apart, and how much they darken or lighten the yarn (0 to 1).
-const TWILL_PERIOD = 4;
-const TWILL_DEPTH = 0.07;
-// Thread to thread brightness variation, and per pixel fuzz (0 to 1).
-const THREAD_VARIATION = 0.05;
-const FUZZ = 0.04;
+// Fine, even grain so the cloth isn't flat plastic: per pixel brightness noise (0 to 1). Kept very low and
+// with no direction, since rows, columns or diagonal ribs read as scratches on high DPI screens.
+const GRAIN = 0.012;
 const ROUGHNESS = 0.95;
-// Strength of the weave bump. Kept small: the cloth should read as matte, not ridged.
-const BUMP_SCALE = 0.25;
 
 type Suit = (ctx: CanvasRenderingContext2D, size: number) => void;
 
@@ -155,32 +150,24 @@ const hash = (n: number) => {
   return ((h ^ (h >>> 12)) >>> 0) / 0xffffffff;
 };
 
-// Shades the pattern with the weave: twill ribs, uneven threads and fuzz, so the pattern looks woven in.
-const weave = (ctx: CanvasRenderingContext2D) => {
+// Adds the grain, so the pattern looks like cloth rather than flat paint.
+const grain = (ctx: CanvasRenderingContext2D) => {
   const image = ctx.getImageData(0, 0, TILE_PX, TILE_PX);
   const data = image.data;
 
-  for (let y = 0; y < TILE_PX; y++) {
-    const row = hash(y >> 1) - 0.5;
+  for (let i = 0; i < TILE_PX * TILE_PX; i++) {
+    const shade = 1 + (hash(i) - 0.5) * GRAIN * 2;
 
-    for (let x = 0; x < TILE_PX; x++) {
-      const column = hash((x >> 1) + 0x10000) - 0.5;
-      const rib = Math.sin(((x + y) * 2 * Math.PI) / TWILL_PERIOD);
-      const fuzz = hash(y * TILE_PX + x + 0x20000) - 0.5;
-      const shade = 1 + rib * TWILL_DEPTH + (row + column) * THREAD_VARIATION + fuzz * FUZZ * 2;
-      const i = (y * TILE_PX + x) * 4;
-
-      data[i] *= shade;
-      data[i + 1] *= shade;
-      data[i + 2] *= shade;
-    }
+    data[i * 4] *= shade;
+    data[i * 4 + 1] *= shade;
+    data[i * 4 + 2] *= shade;
   }
 
   ctx.putImageData(image, 0, 0);
 };
 
 // `maxAnisotropy` comes from the renderer (`renderer.capabilities.getMaxAnisotropy()`); it keeps the
-// weave crisp where the table recedes at a grazing angle. `tableSize` is the table plane's side in world units.
+// pattern crisp where the table recedes at a grazing angle. `tableSize` is the table plane's side in world units.
 export const createFeltMaterial = (maxAnisotropy: number, tableSize: number): MeshStandardMaterial => {
   const canvas = document.createElement("canvas");
 
@@ -194,7 +181,7 @@ export const createFeltMaterial = (maxAnisotropy: number, tableSize: number): Me
   }
 
   drawPattern(ctx);
-  weave(ctx);
+  grain(ctx);
 
   const texture = new CanvasTexture(canvas);
   const repeat = tableSize / TILE_WORLD;
@@ -208,8 +195,6 @@ export const createFeltMaterial = (maxAnisotropy: number, tableSize: number): Me
 
   return new MeshStandardMaterial({
     map: texture,
-    bumpMap: texture,
-    bumpScale: BUMP_SCALE,
     roughness: ROUGHNESS,
     metalness: 0,
   });

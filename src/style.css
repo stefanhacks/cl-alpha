@@ -209,13 +209,13 @@ body {
 .roll-button {
   position: fixed;
   left: 50%;
-  bottom: calc(24px + env(safe-area-inset-bottom));
+  bottom: calc(40px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
-  min-width: 180px;
-  min-height: 60px;
-  padding: 0 40px;
+  min-width: 210px;
+  min-height: 64px;
+  padding: 0 44px;
   color: var(--ui-ink);
-  font: 700 22px var(--ui-font);
+  font: 700 24px var(--ui-font);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   background: linear-gradient(180deg, var(--ui-gold-light), var(--ui-gold) 55%, var(--ui-gold-dark));
@@ -246,4 +246,28 @@ body {
   border-color: var(--ui-line);
   box-shadow: none;
   cursor: default;
+}
+
+/* Desktop: a bigger Roll button, and the panel moves to the top centre as one row. */
+@media (min-width: 768px) {
+  .roll-button {
+    bottom: calc(56px + env(safe-area-inset-bottom));
+    min-width: 240px;
+    min-height: 72px;
+    font-size: 28px;
+  }
+
+  .panel {
+    left: 50%;
+    top: calc(16px + env(safe-area-inset-top));
+    transform: translateX(-50%);
+    flex-direction: row;
+    align-items: flex-end;
+    gap: 24px;
+    width: auto;
+  }
+
+  .group {
+    width: 212px;
+  }
 }
