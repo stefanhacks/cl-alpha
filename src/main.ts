@@ -13,10 +13,10 @@ import {
   WebGLRenderer,
 } from "three";
 import { DIE_SIZE, createDieMesh, headingOf, restQuaternion } from "./dice/die";
-import { TAKE_FRAMES, recordTakes, type Pose, type Take } from "./dice/takes";
+import { TAKE_FRAMES, pickTake, recordTakes, type Pose, type Take } from "./dice/takes";
 
 const MAX_RESOLUTION = 2;
-const TAKE_COUNT = 24;
+const TAKE_COUNT = 200;
 // Total roll length is split: the first 80% plays a recorded take, the last 20% eases each die onto its chosen face.
 const PHYSICS_MS = 1760;
 const TAIL_MS = 440;
@@ -98,7 +98,7 @@ const startRoll = () => {
 
   // The outcome is chosen before anything moves; the motion only shows it.
   const values = [randomFace(), randomFace()];
-  const take = takes[Math.floor(Math.random() * takes.length)];
+  const take = pickTake(takes, values);
 
   roll = { elapsed: 0, values, take, tail: null };
   result.textContent = "Rolling...";

@@ -81,3 +81,17 @@ export const headingOf = (q: Quaternion) => {
 
   return Math.atan2(-forward.z, forward.x);
 };
+
+// Which value is face-up for a die in the given orientation.
+export const valueUpFor = (q: Quaternion) => {
+  const localUp = UP.clone().applyQuaternion(q.clone().invert());
+  let best = FACES[0];
+
+  for (const face of FACES) {
+    if (face.normal.dot(localUp) > best.normal.dot(localUp)) {
+      best = face;
+    }
+  }
+
+  return best.value;
+};

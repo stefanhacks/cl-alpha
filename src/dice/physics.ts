@@ -4,8 +4,12 @@ import { DIE_SIZE } from "./die";
 const GRAVITY = -30;
 const FRICTION = 0.35;
 const RESTITUTION = 0.25;
-const START_X = -3.5;
+const START_X = -1.2;
 const START_Y = 2.2;
+// Invisible walls keep the dice inside the view. Inner edges sit at x = ±1.5 and z = ±1.5.
+const WALL_INNER = 1.5;
+const WALL_THICKNESS = 0.5;
+const WALL_HEIGHT = 2;
 
 const random = (min: number, max: number) => min + Math.random() * (max - min);
 
@@ -20,6 +24,22 @@ export const createPhysicsWorld = () => {
 
   table.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
   world.addBody(table);
+
+  const half = WALL_THICKNESS / 2;
+  const offset = WALL_INNER + half;
+  const walls: [number, number, number, number, number, number][] = [
+    [offset, WALL_HEIGHT, 0, half, WALL_HEIGHT, WALL_INNER + WALL_THICKNESS],
+    [-offset, WALL_HEIGHT, 0, half, WALL_HEIGHT, WALL_INNER + WALL_THICKNESS],
+    [0, WALL_HEIGHT, offset, WALL_INNER + WALL_THICKNESS, WALL_HEIGHT, half],
+    [0, WALL_HEIGHT, -offset, WALL_INNER + WALL_THICKNESS, WALL_HEIGHT, half],
+  ];
+
+  for (const [x, y, z, hx, hy, hz] of walls) {
+    const wall = new Body({ mass: 0, shape: new Box(new Vec3(hx, hy, hz)) });
+
+    wall.position.set(x, y, z);
+    world.addBody(wall);
+  }
 
   return world;
 };
@@ -37,7 +57,7 @@ export const createDieBody = (world: World) => {
 export const throwDie = (body: Body, index: number) => {
   body.position.set(START_X, START_Y, index === 0 ? -0.6 : 0.6);
   body.quaternion.setFromEuler(random(0, Math.PI * 2), random(0, Math.PI * 2), random(0, Math.PI * 2));
-  body.velocity.set(random(4.5, 6.5), random(0, 1.5), random(-1, 1));
+  body.velocity.set(random(2.5, 4), random(0, 1), random(-0.8, 0.8));
   body.angularVelocity.set(random(-18, 18), random(-18, 18), random(-18, 18));
   body.wakeUp();
 };
