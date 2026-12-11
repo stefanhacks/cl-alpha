@@ -4,7 +4,9 @@
 // 2. `searchThrow` simulates throws off-screen with cannon-es (shared random heading, per-die speed, lift and
 //    random spin) and records one `Pose` per die every 1/60 s frame until both dice sleep. A throw is
 //    rejected when a die doesn't end flat, no die hit a wall at speed, or a die touched anything within
-//    `MIN_BLEND_FRAMES` frames; the last two rules are dropped after `RELAX_AFTER` attempts.
+//    `MIN_BLEND_FRAMES` frames; those two rules are dropped after `RELAX_AFTER` attempts. Frames at the end
+//    where nothing visibly moves (the dice still have to fall asleep) are cut, and a throw still moving
+//    after `MAX_PLAY_FRAMES` (a die leaning on a wall slides down slowly) is always rejected.
 // 3. `relabelThrow` gives each die the smallest of the cube's 24 self-rotations (`relabelTurn`) that puts
 //    the wanted value on the face that landed up, trying both orders of the value pair and keeping the
 //    cheaper. The turn is blended in linearly over the first frames of flight, finishing before the die's
@@ -27,8 +29,16 @@ export const FRAME_MS = 1000 / 60;
 // Physics substeps per recorded frame, and the resulting step in seconds.
 const SUBSTEPS = 2;
 const STEP_SECONDS = 1 / 60 / SUBSTEPS;
-// A throw that hasn't come to rest within this many frames (6 s) is discarded.
-const MAX_FRAMES = 360;
+// A throw that still moves after this many frames (2 s) is rejected, even in a relaxed search: it only
+// rejects a few percent of throws, and the slow ones look like the dice hang before landing.
+const MAX_PLAY_FRAMES = 120;
+// A throw that hasn't come to rest within this many frames is discarded without waiting further: the
+// dice take about 20 still frames to fall asleep after their last visible motion.
+const MAX_FRAMES = 150;
+// Trailing frames closer than this to the rest pose are cut: position in world units, and the turn as
+// 1 - |dot| of the quaternions (1e-6 is about 0.16°).
+const STILL_DISTANCE = 0.001;
+const STILL_TURN = 1e-6;
 
 // Horizontal speed in world units/s, scaled to the tray: a few die widths across, so the dice reach a wall
 // without rattling around it.
@@ -59,6 +69,23 @@ const FLAT_TOLERANCE = 0.05;
 const UPRIGHT_MIN = 0.98;
 
 const randomBetween = (min: number, max: number) => min + Math.random() * (max - min);
+
+// Whether two poses of the same die look the same on screen.
+const looksStill = (a: Pose, b: Pose) =>
+  Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < STILL_DISTANCE &&
+  1 - Math.abs(a.qx * b.qx + a.qy * b.qy + a.qz * b.qz + a.qw * b.qw) < STILL_TURN;
+
+// `frames` without the trailing ones that look the same as the last (the rest pose, which is kept).
+const trimStill = (frames: Pose[][]) => {
+  const rest = frames[frames.length - 1];
+  let end = frames.length - 1;
+
+  while (end > 0 && frames[end - 1].every((pose, index) => looksStill(pose, rest[index]))) {
+    end -= 1;
+  }
+
+  return [...frames.slice(0, end), rest];
+};
 
 // Flat on the table, a face straight up: not on an edge, against a wall, or on the other die.
 const restsFlat = (pose: Pose) => {
@@ -112,14 +139,16 @@ const simulateThrow = (tray: Tray, start: Pose[], strict: boolean): Throw | null
 
     if (dice.every((body) => body.sleepState === Body.SLEEPING)) {
       const restPoses = frames[frames.length - 1];
+      const played = trimStill(frames);
       const bounced = wallHits.some((n) => n > 0);
       const airborne = firstContact.every((f) => f >= MIN_BLEND_FRAMES);
+      const brisk = played.length <= MAX_PLAY_FRAMES;
 
-      if (!restPoses.every(restsFlat) || (strict && (!bounced || !airborne))) {
+      if (!restPoses.every(restsFlat) || !brisk || (strict && (!bounced || !airborne))) {
         return null;
       }
 
-      return { frames, faces: restPoses.map((pose) => valueUpFor(quaternionOf(pose))), firstContact };
+      return { frames: played, faces: restPoses.map((pose) => valueUpFor(quaternionOf(pose))), firstContact };
     }
   }
 

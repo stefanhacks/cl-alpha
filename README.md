@@ -6,7 +6,7 @@ Browser dice roller built with Vite, TypeScript, Three.js and cannon-es.
 
 The result is chosen first (RNG or the panel's value pickers). The motion only shows it:
 
-1. **Search** (`src/dice/throw.ts`, `searchThrow`): one throw of both dice is simulated off-screen with cannon-es from where the dice will be held, and one pose per 1/60 s frame is recorded until they stop. Throws that end tilted, hit no wall, or touch something within 6 frames are rejected (the last two rules are dropped after 30 attempts). Usually the first attempt is kept, in a few ms.
+1. **Search** (`src/dice/throw.ts`, `searchThrow`): one throw of both dice is simulated off-screen with cannon-es from where the dice will be held, and one pose per 1/60 s frame is recorded until they stop. Throws that end tilted, still move after 2 s (a die leaning on a wall), hit no wall, or touch something within 6 frames are rejected (the last two rules are dropped after 30 attempts). Still frames at the end, while the dice fall asleep, are cut. Usually the first attempt is kept, in a few ms.
 2. **Relabel** (`relabelThrow`): a cube looks the same after any of 24 rotations, and turning a die by one of them doesn't change how it moves. For each die, the smallest such turn that puts the chosen value on the face that landed up is blended into the first frames of flight, finishing before the die touches anything, while it spins too fast for the turn to show.
 3. **Lift → throw → present** (`src/roll.ts`): the dice rise a little where they lie, the recorded frames play back, and the stopped dice slide to the middle, squared to the camera.
 
