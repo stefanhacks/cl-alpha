@@ -59,6 +59,8 @@ const RESULT_LEAD_MS = 300;
 const PRESENT_MS = 500;
 // Half the distance between the shown dice. Squared, they fit side by side even in a portrait tray.
 const PRESENT_GAP = 0.75;
+// The dice rest, spin and are shown this far below the middle of the table, away from the panel.
+const REST_OFFSET = 0.6;
 
 type Present = { start: number; from: Pose[]; to: Pose[] };
 
@@ -69,6 +71,8 @@ type Roll = {
   to: Pose[];
   axes: Vector3[];
   spin: Spin;
+  // Dice only turn; their positions stay where the roll started.
+  pinned: boolean;
   search: ReturnType<typeof searchThrow>;
   take: Throw | null;
   throwStart: number | null;
@@ -161,7 +165,8 @@ const fitView = () => {
 
 fitView();
 
-const trayCenter = () => new Vector3((tray.minX + tray.maxX) / 2, 0, (tray.minZ + tray.maxZ) / 2);
+// Where the dice rest between rolls: the middle of the table, moved down the screen (toward the camera).
+const trayCenter = () => new Vector3((tray.minX + tray.maxX) / 2, 0, (tray.minZ + tray.maxZ) / 2 + REST_OFFSET);
 
 const dice = [-1, 1].map((side) => {
   const mesh = createDieMesh();
@@ -234,14 +239,26 @@ const selects = [0, 1].map(() => {
 });
 const shakeToggle = document.createElement("input");
 const shakeLabel = document.createElement("label");
+const pinToggle = document.createElement("input");
+const pinLabel = document.createElement("label");
 
 randomToggle.type = "checkbox";
 randomToggle.checked = true;
 randomLabel.append(randomToggle, " Random");
 shakeToggle.type = "checkbox";
 shakeLabel.append(shakeToggle, " Shake to roll");
+pinToggle.type = "checkbox";
+pinLabel.append(pinToggle, " Pin dice in place");
 controls.style.cssText = "margin-top:12px;";
-controls.append(randomLabel, selects[0], selects[1], document.createElement("br"), shakeLabel);
+controls.append(
+  randomLabel,
+  selects[0],
+  selects[1],
+  document.createElement("br"),
+  shakeLabel,
+  document.createElement("br"),
+  pinLabel,
+);
 
 const syncSelects = () => {
   selects.forEach((select) => {
@@ -313,6 +330,7 @@ const startRoll = () => {
     to,
     axes,
     spin,
+    pinned: pinToggle.checked,
     // The extra angle shrinks toward 0, so the dice turn the opposite way around their axes.
     search: searchThrow(tray, to, axes.map((axis) => axis.clone().multiplyScalar(-spin.speed)), settings.toss),
     take: null,
@@ -419,7 +437,8 @@ const updateRoll = (dtMs: number) => {
     current.shown = true;
     // Ordered as the dice will sit once moved to the middle, so the text matches the table.
     const final = take.frames[take.frames.length - 1];
-    const slots = presentPoses(final);
+    // Pinned dice never move to the display spots, so they're read in the order they sit.
+    const slots = current.pinned ? current.from : presentPoses(final);
 
     showResult(slotOrder(slots).map((index) => take.faces[index]));
   }
@@ -502,7 +521,14 @@ const frame = (now: number) => {
     advanceSearch(roll);
   }
 
+  const active = roll;
+
   updateRoll(dtMs);
+
+  // Pinned: the roll plays out as usual, then each die is put back where it started, keeping only its turn.
+  if (active?.pinned) {
+    dice.forEach((mesh, index) => mesh.position.set(active.from[index].x, active.from[index].y, active.from[index].z));
+  }
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 };
