@@ -28,8 +28,11 @@ const TRAY_MARGIN = 0.2;
 const LIFT_MS = 250;
 const LIFT_HEIGHT = 0.6;
 const SPIN_MS = 1000;
-// Peak speed is about 30° a frame. Past 45° a cube looks like it spins backwards, so more turns won't read faster.
-const SPIN_TURNS = 3;
+// The spin speeds up the whole time and hands off to the flick at full speed: 2 turns end at about 25 rad/s,
+// about 24° a frame. Past 45° a frame a cube looks like it spins backwards, so more turns won't read faster.
+const SPIN_TURNS = 2;
+// Rate the spin ends at (radians per second): twice its average, since the angle grows with time squared.
+const SPIN_END_SPEED = (2 * SPIN_TURNS * Math.PI * 2) / (SPIN_MS / 1000);
 // Held dice end the spin face up and nearly square, turned by up to this much so they don't look placed.
 const HOLD_YAW = 0.4;
 // Half the distance between the spinning dice: wide enough that they can't pass through each other.
@@ -63,8 +66,8 @@ const randomFace = () => 1 + Math.floor(Math.random() * 6);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
-// Gentler peak than the cubic, which keeps the spin's top speed low enough to read.
 const easeSine = (t: number) => (1 - Math.cos(Math.PI * t)) / 2;
+const easeIn = (t: number) => t * t;
 
 const poseOf = (mesh: Mesh): Pose => ({
   x: mesh.position.x,
@@ -247,14 +250,16 @@ const startRoll = () => {
   const values = randomToggle.checked ? [randomFace(), randomFace()] : selects.map((select) => Number(select.value));
   const from = dice.map(poseOf);
   const to = holdPoses(from);
+  const axes = [randomAxis(), randomAxis()];
 
   roll = {
     values,
     elapsed: 0,
     from,
     to,
-    axes: [randomAxis(), randomAxis()],
-    search: searchThrow(tray, to),
+    axes,
+    // The extra angle shrinks toward 0, so the dice turn the opposite way around their axes.
+    search: searchThrow(tray, to, axes.map((axis) => axis.clone().multiplyScalar(-SPIN_END_SPEED))),
     take: null,
     throwStart: null,
     shown: false,
@@ -284,10 +289,12 @@ const applyPose = (mesh: Mesh, a: Pose, b: Pose, t: number) => {
 };
 
 // Lift: each die rises to its hold spot, keeping its orientation. Spin: it turns in place onto the hold
-// orientation. The extra spin is whole turns, so it starts and ends seamlessly, and it eases in and out.
+// orientation. The extra spin is whole turns, so it starts seamlessly, and it only speeds up, ending at
+// SPIN_END_SPEED around its axis. The turn onto the hold orientation eases in and out, so it adds no speed at the end.
 const stepHold = (current: Roll) => {
   const spinT = Math.min(Math.max((current.elapsed - LIFT_MS) / SPIN_MS, 0), 1);
-  const spun = easeSine(spinT);
+  const settled = easeSine(spinT);
+  const spun = easeIn(spinT);
   const liftT = easeOut(Math.min(current.elapsed / LIFT_MS, 1));
 
   dice.forEach((mesh, index) => {
@@ -296,7 +303,7 @@ const stepHold = (current: Roll) => {
     const extra = new Quaternion().setFromAxisAngle(current.axes[index], SPIN_TURNS * Math.PI * 2 * (1 - spun));
 
     mesh.position.set(lerp(from.x, to.x, liftT), lerp(from.y, to.y, liftT), lerp(from.z, to.z, liftT));
-    mesh.quaternion.slerpQuaternions(quaternionOf(from), quaternionOf(to), spun).premultiply(extra);
+    mesh.quaternion.slerpQuaternions(quaternionOf(from), quaternionOf(to), settled).premultiply(extra);
   });
 };
 

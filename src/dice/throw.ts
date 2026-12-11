@@ -8,6 +8,8 @@ import { createDiceWorld, type Tray } from "./physics";
 // same, so the recorded frames are played back with that turn applied.
 
 export type Pose = { x: number; y: number; z: number; qx: number; qy: number; qz: number; qw: number };
+// World-space angular velocity, in radians per second.
+export type Spin = { x: number; y: number; z: number };
 export type Throw = { frames: Pose[][]; faces: number[] };
 
 export const FRAME_MS = 1000 / 60;
@@ -20,7 +22,6 @@ const SPEED_MIN = 8;
 const SPEED_MAX = 11;
 const LIFT_MIN = 2;
 const LIFT_MAX = 5;
-const SPIN = 20;
 // Both dice leave the hand in about the same direction, a little apart.
 const SPREAD = 0.35;
 // A wall touch only counts as a bounce when the die hits it at speed, not when it slides into it.
@@ -54,7 +55,7 @@ const restsFlat = (pose: Pose) => {
   return Math.abs(pose.y - DIE_SIZE / 2) < FLAT_TOLERANCE && upness > UPRIGHT_MIN;
 };
 
-const simulate = (tray: Tray, start: Pose[], needBounce: boolean): Throw | null => {
+const simulate = (tray: Tray, start: Pose[], spins: Spin[], needBounce: boolean): Throw | null => {
   const { world, dice, walls } = createDiceWorld(tray, start.length);
   const heading = Math.random() * Math.PI * 2;
   const hits = dice.map(() => 0);
@@ -67,7 +68,8 @@ const simulate = (tray: Tray, start: Pose[], needBounce: boolean): Throw | null 
     body.position.set(pose.x, pose.y, pose.z);
     body.quaternion.set(pose.qx, pose.qy, pose.qz, pose.qw);
     body.velocity.set(Math.cos(angle) * speed, random(LIFT_MIN, LIFT_MAX), Math.sin(angle) * speed);
-    body.angularVelocity.set(random(-SPIN, SPIN), random(-SPIN, SPIN), random(-SPIN, SPIN));
+    // The dice leave the hand spinning exactly as the hand spun them, so there's no jump at release.
+    body.angularVelocity.set(spins[index].x, spins[index].y, spins[index].z);
     body.addEventListener(Body.COLLIDE_EVENT_NAME, (event: { body: Body }) => {
       if (walls.has(event.body) && Math.hypot(body.velocity.x, body.velocity.z) > HIT_SPEED) {
         hits[index] += 1;
@@ -100,7 +102,7 @@ const simulate = (tray: Tray, start: Pose[], needBounce: boolean): Throw | null 
 
 // Call `step` every frame; it simulates throws for up to `budgetMs` and returns the first clean one.
 // Any face can be the result: relabelThrow turns it into the chosen one.
-export const searchThrow = (tray: Tray, start: Pose[]) => {
+export const searchThrow = (tray: Tray, start: Pose[], spins: Spin[]) => {
   let found: Throw | null = null;
   let attempts = 0;
 
@@ -109,7 +111,7 @@ export const searchThrow = (tray: Tray, start: Pose[]) => {
       const end = performance.now() + budgetMs;
 
       while (!found && performance.now() < end) {
-        found = simulate(tray, start, attempts < RELAX_BOUNCE_AFTER);
+        found = simulate(tray, start, spins, attempts < RELAX_BOUNCE_AFTER);
         attempts += 1;
       }
 
